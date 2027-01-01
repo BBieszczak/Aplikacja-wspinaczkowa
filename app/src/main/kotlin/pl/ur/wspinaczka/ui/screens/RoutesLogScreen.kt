@@ -1,5 +1,6 @@
 package pl.ur.wspinaczka.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -155,7 +156,7 @@ fun RoutesLogScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Wyszukiwarka M3 z działającym przyciskiem filtrowania po prawej stronie
@@ -1046,7 +1047,7 @@ private fun MiniTrendCarouselCard(
             TrendLineCanvas(
                 points = analytics.trendPoints,
                 actualColor = MaterialTheme.colorScheme.primary,
-                predictionColor = MaterialTheme.colorScheme.secondary,
+                predictionColor = MaterialTheme.colorScheme.tertiary,
                 gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 showUncertaintyBand = true,
                 modifier = Modifier.height(68.dp),
@@ -1252,6 +1253,7 @@ private fun ClimbEntryCard(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         tonalElevation = 1.dp,
         modifier = modifier.fillMaxWidth(),
     ) {

@@ -1,14 +1,38 @@
 package pl.ur.wspinaczka.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FitnessCenter
@@ -18,14 +42,14 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -38,8 +62,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -57,16 +87,18 @@ import pl.ur.wspinaczka.ui.screens.ProfilePredictionScreen
 import pl.ur.wspinaczka.ui.screens.ProjectsScreen
 import pl.ur.wspinaczka.ui.screens.RoutesLogScreen
 import pl.ur.wspinaczka.ui.screens.SkillsScreen
+import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
 enum class AppTab(
     val label: String,
     val title: String,
-    val icon: ImageVector,
+    val outlinedIcon: ImageVector,
+    val filledIcon: ImageVector,
 ) {
-    ROUTES("Drogi", "Rejestr Dróg", Icons.Outlined.Terrain),
-    PROJECTS("Projekty", "Lista Projektów", Icons.Outlined.Flag),
-    SKILLS("Umiejętności", "Baza Umiejętności", Icons.Outlined.FitnessCenter),
-    CONVERTER("Konwerter", "Konwerter Skali", Icons.Outlined.SwapHoriz),
+    ROUTES("Drogi", "Rejestr Dróg", Icons.Outlined.Terrain, Icons.Filled.Terrain),
+    PROJECTS("Projekty", "Lista Projektów", Icons.Outlined.Flag, Icons.Filled.Flag),
+    SKILLS("Umiejętności", "Baza Umiejętności", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    CONVERTER("Konwerter", "Konwerter Skali", Icons.Outlined.SwapHoriz, Icons.Filled.SwapHoriz),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +113,7 @@ fun ClimbingApp(
     cragsOverride: List<CragRegion>? = null,
 ) {
     val context = LocalContext.current
+    val semantic = WspinaczkaThemeTokens.semantic
     var crags by remember(cragsOverride) {
         mutableStateOf(cragsOverride ?: SampleData.loadCragRegions(context))
     }
@@ -111,54 +144,109 @@ fun ClimbingApp(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-                navigationIcon = {
-                    if (isProfileOpen) {
-                        IconButton(onClick = { isProfileOpen = false }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Wróć",
-                            )
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
+                    navigationIcon = {
+                        if (isProfileOpen) {
+                            IconButton(onClick = { isProfileOpen = false }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Wróć",
+                                )
+                            }
                         }
-                    }
-                },
-                title = {
-                    Text(
-                        text = if (isProfileOpen) "Profil i Predykcja" else currentTab.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                actions = {
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                            contentDescription = "Przełącz motyw",
-                        )
-                    }
-                    if (!isProfileOpen) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .padding(end = 12.dp, start = 4.dp)
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable { isProfileOpen = true },
+                    },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            // Ukośno-pionowy sportowy znacznik La Sportiva P3 (Yellow + Red)
+                            Column(
+                                modifier = Modifier
+                                    .width(5.dp)
+                                    .height(24.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(0.62f)
+                                        .background(semantic.sportivaYellow),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(0.38f)
+                                        .background(semantic.sportivaRed),
+                                )
+                            }
                             Text(
-                                text = "BB",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                text = if (isProfileOpen) "Profil i Predykcja" else currentTab.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
                             )
                         }
-                    }
-                },
-            )
+                    },
+                    actions = {
+                        IconButton(onClick = onToggleTheme) {
+                            Icon(
+                                imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                contentDescription = "Przełącz motyw",
+                            )
+                        }
+                        if (!isProfileOpen) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .padding(end = 14.dp, start = 4.dp)
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(semantic.dockContainer)
+                                    .border(1.5.dp, semantic.sportivaYellow, CircleShape)
+                                    .clickable { isProfileOpen = true },
+                            ) {
+                                Text(
+                                    text = "BB",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = semantic.sportivaYellow,
+                                )
+                            }
+                        }
+                    },
+                )
+                // Subtelny trójsegmentowy pasek akcentowy inspirowany rantem P3 La Sportiva
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(2.5.dp)
+                        .clip(CircleShape),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.22f)
+                            .fillMaxHeight()
+                            .background(semantic.sportivaYellow),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.14f)
+                            .fillMaxHeight()
+                            .background(semantic.sportivaRed),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.64f)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    )
+                }
+            }
         },
         floatingActionButton = {
             if (!isProfileOpen) {
@@ -166,19 +254,23 @@ fun ClimbingApp(
                     AppTab.ROUTES -> {
                         ExtendedFloatingActionButton(
                             onClick = { showQuickLogSheet = true },
+                            shape = RoundedCornerShape(18.dp),
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Quick-Log") },
+                            text = { Text("Quick-Log", fontWeight = FontWeight.Bold) },
                         )
                     }
                     AppTab.PROJECTS -> {
                         ExtendedFloatingActionButton(
                             onClick = { showAddProjectSheet = true },
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            shape = RoundedCornerShape(18.dp),
+                            containerColor = semantic.sportivaYellow,
+                            contentColor = semantic.onSportivaYellow,
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Nowy projekt") },
+                            text = { Text("Nowy projekt", fontWeight = FontWeight.Bold) },
                         )
                     }
                     else -> Unit
@@ -187,30 +279,10 @@ fun ClimbingApp(
         },
         bottomBar = {
             if (!isProfileOpen) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    AppTab.entries.forEach { tab ->
-                        val selected = currentTab == tab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { currentTab = tab },
-                            icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            },
-                        )
-                    }
-                }
+                SportivaFloatingBottomBar(
+                    currentTab = currentTab,
+                    onSelectTab = { currentTab = it },
+                )
             }
         },
     ) { innerPadding ->
@@ -336,5 +408,99 @@ fun ClimbingApp(
                 }
             },
         )
+    }
+}
+
+/**
+ * Nowoczesny pływający pasek nawigacji w stylu Material Design 3 Expressive (Floating Capsule Toolbar),
+ * z kontrastem gumy Vibram i rozwijaną żółtą pigułką La Sportiva dla aktywnej zakładki.
+ */
+@Composable
+private fun SportivaFloatingBottomBar(
+    currentTab: AppTab,
+    onSelectTab: (AppTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = WspinaczkaThemeTokens.semantic
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = semantic.dockContainer,
+            border = BorderStroke(1.dp, semantic.dockBorder),
+            shadowElevation = 12.dp,
+            tonalElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppTab.entries.forEach { tab ->
+                    val isSelected = currentTab == tab
+                    val pillColor by animateColorAsState(
+                        targetValue = if (isSelected) semantic.sportivaYellow else Color.Transparent,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "navPillColor",
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) semantic.onSportivaYellow else semantic.onDockMuted,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "navContentColor",
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .height(46.dp)
+                            .clip(CircleShape)
+                            .background(pillColor)
+                            .clickable { onSelectTab(tab) }
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSelected
+                                contentDescription = tab.label
+                            }
+                            .padding(
+                                horizontal = if (isSelected) 16.dp else 14.dp,
+                                vertical = 8.dp,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) tab.filledIcon else tab.outlinedIcon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = fadeIn() + expandHorizontally(),
+                            exit = fadeOut() + shrinkHorizontally(),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

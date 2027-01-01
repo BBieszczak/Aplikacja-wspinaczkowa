@@ -2,7 +2,9 @@ package pl.ur.wspinaczka.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -13,6 +15,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 @Immutable
 data class SemanticColors(
@@ -26,32 +29,58 @@ data class SemanticColors(
     val onStyleRpContainer: Color,
     val ropeAccent: Color,
     val boulderAccent: Color,
+    val sportivaYellow: Color,
+    val onSportivaYellow: Color,
+    val sportivaRed: Color,
+    val dockContainer: Color,
+    val dockBorder: Color,
+    val onDockMuted: Color,
 )
 
 private val LightSemanticColors = SemanticColors(
     warningContainer = WarningContainerLight,
     onWarningContainer = OnWarningContainerLight,
-    styleOsContainer = SecondaryContainerLight,
-    onStyleOsContainer = OnSecondaryContainerLight,
+    styleOsContainer = Color(0xFFFFD400),
+    onStyleOsContainer = Color(0xFF141100),
     styleFlashContainer = TertiaryContainerLight,
     onStyleFlashContainer = OnTertiaryContainerLight,
     styleRpContainer = PrimaryContainerLight,
     onStyleRpContainer = OnPrimaryContainerLight,
     ropeAccent = PrimaryLight,
-    boulderAccent = SecondaryLight,
+    boulderAccent = Color(0xFFB88700),
+    sportivaYellow = SportivaYellow,
+    onSportivaYellow = OnSportivaYellow,
+    sportivaRed = SportivaRed,
+    dockContainer = VibramDockSurface,
+    dockBorder = VibramDockBorder,
+    onDockMuted = OnVibramDockMuted,
 )
 
 private val DarkSemanticColors = SemanticColors(
     warningContainer = WarningContainerDark,
     onWarningContainer = OnWarningContainerDark,
-    styleOsContainer = SecondaryContainerDark,
-    onStyleOsContainer = OnSecondaryContainerDark,
+    styleOsContainer = PrimaryContainerDark,
+    onStyleOsContainer = OnPrimaryContainerDark,
     styleFlashContainer = TertiaryContainerDark,
     onStyleFlashContainer = OnTertiaryContainerDark,
-    styleRpContainer = PrimaryContainerDark,
-    onStyleRpContainer = OnPrimaryContainerDark,
+    styleRpContainer = SecondaryContainerDark,
+    onStyleRpContainer = OnSecondaryContainerDark,
     ropeAccent = PrimaryDark,
     boulderAccent = SecondaryDark,
+    sportivaYellow = SportivaYellow,
+    onSportivaYellow = OnSportivaYellow,
+    sportivaRed = SecondaryDark,
+    dockContainer = Color(0xFF181C24),
+    dockBorder = Color(0xFF343C4A),
+    onDockMuted = OnVibramDockMuted,
+)
+
+private val SportivaShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 val LocalSemanticColors = staticCompositionLocalOf { LightSemanticColors }
@@ -154,6 +183,7 @@ fun WspinaczkaTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
+            shapes = SportivaShapes,
             content = content,
         )
     }

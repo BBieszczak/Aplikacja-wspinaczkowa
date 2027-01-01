@@ -1,6 +1,8 @@
 package pl.ur.wspinaczka.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
+import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
 @Composable
 fun ProfilePredictionScreen(
@@ -48,17 +51,14 @@ fun ProfilePredictionScreen(
     boulderAnalytics: CategoryAnalytics,
     modifier: Modifier = Modifier,
 ) {
+    val semantic = WspinaczkaThemeTokens.semantic
     val analytics = if (selectedCategory == ClimbingCategory.ROPE) ropeAnalytics else boulderAnalytics
     val actualColor = if (selectedCategory == ClimbingCategory.ROPE) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.secondary
     }
-    val predictionColor = if (selectedCategory == ClimbingCategory.ROPE) {
-        MaterialTheme.colorScheme.secondary
-    } else {
-        MaterialTheme.colorScheme.tertiary
-    }
+    val predictionColor = MaterialTheme.colorScheme.tertiary
     val maxPyramidCount = (analytics.pyramid.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
 
     LazyColumn(
@@ -71,6 +71,7 @@ fun ProfilePredictionScreen(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                 tonalElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -84,13 +85,14 @@ fun ProfilePredictionScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(semantic.dockContainer)
+                            .border(2.dp, semantic.sportivaYellow, CircleShape),
                     ) {
                         Text(
                             text = "BB",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.sportivaYellow,
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {

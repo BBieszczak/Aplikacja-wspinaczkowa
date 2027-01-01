@@ -2,11 +2,13 @@ package pl.ur.wspinaczka.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -70,12 +72,11 @@ fun AscentStyleBadge(
         AscentStyle.RP -> semantic.styleRpContainer to semantic.onStyleRpContainer
     }
     val text = if (showFriendlyLabel) {
-        val shortExplanation = when (style) {
+        when (style) {
             AscentStyle.OS -> "1. próba (OS)"
             AscentStyle.FL -> "Z podpowiedzią (FL)"
             AscentStyle.RP -> "Wypracowane (RP)"
         }
-        shortExplanation
     } else {
         style.code
     }
@@ -85,7 +86,7 @@ fun AscentStyleBadge(
             onClick = onClick,
             color = bg,
             contentColor = fg,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(9.dp),
             modifier = modifier,
         ) {
             Text(
@@ -99,7 +100,7 @@ fun AscentStyleBadge(
         Surface(
             color = bg,
             contentColor = fg,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(9.dp),
             modifier = modifier,
         ) {
             Text(
@@ -384,7 +385,7 @@ fun GpsSectorLine(
         Icon(
             imageVector = Icons.Outlined.LocationOn,
             contentDescription = if (gpsTagged) "Lokalizacja GPS" else "Obiekt",
-            tint = if (gpsTagged) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (gpsTagged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
         )
         Text(
@@ -396,6 +397,10 @@ fun GpsSectorLine(
     }
 }
 
+/**
+ * Charakterystyczny kafelek wyceny z asymetrycznym profilem M3 Expressive
+ * i dwukolorowym paskiem P3 (La Sportiva Yellow + Red) na dolnej krawędzi.
+ */
 @Composable
 fun GradeSquareBadge(
     grade: String,
@@ -404,26 +409,62 @@ fun GradeSquareBadge(
     contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val semantic = WspinaczkaThemeTokens.semantic
+    val badgeShape = RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 9.dp,
+        bottomEnd = 18.dp,
+        bottomStart = 9.dp,
+    )
+
     Box(
-        contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(width = 62.dp, height = 58.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(containerColor),
+            .size(width = 64.dp, height = 60.dp)
+            .clip(badgeShape)
+            .background(containerColor)
+            .border(1.dp, contentColor.copy(alpha = 0.14f), badgeShape),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .padding(bottom = 3.dp),
+        ) {
             Text(
                 text = grade,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 color = contentColor,
                 maxLines = 1,
             )
             Text(
                 text = secondaryGrade,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.8f),
+                color = contentColor.copy(alpha = 0.82f),
                 maxLines = 1,
+            )
+        }
+
+        // Akcentowy pasek P3 na dolnym rancie badge'a
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(3.5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(0.62f)
+                    .fillMaxHeight()
+                    .background(semantic.sportivaYellow),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(0.38f)
+                    .fillMaxHeight()
+                    .background(semantic.sportivaRed),
             )
         }
     }
@@ -439,6 +480,7 @@ fun TrendLineCanvas(
     modifier: Modifier = Modifier,
 ) {
     if (points.size < 2) return
+    val pointHaloColor = MaterialTheme.colorScheme.surfaceContainerLowest
 
     Canvas(modifier = modifier.fillMaxWidth()) {
         val paddingStart = 12.dp.toPx()
@@ -483,7 +525,7 @@ fun TrendLineCanvas(
             }
             drawPath(
                 path = bandPath,
-                color = predictionColor.copy(alpha = 0.16f),
+                color = predictionColor.copy(alpha = 0.18f),
             )
         }
 
@@ -499,7 +541,7 @@ fun TrendLineCanvas(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(actualColor.copy(alpha = 0.28f), actualColor.copy(alpha = 0.02f)),
+                    colors = listOf(actualColor.copy(alpha = 0.30f), actualColor.copy(alpha = 0.02f)),
                     startY = paddingTop,
                     endY = paddingTop + chartHeight,
                 ),
@@ -515,7 +557,7 @@ fun TrendLineCanvas(
         drawPath(
             path = actualPath,
             color = actualColor,
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
         if (lastActualIndex < points.lastIndex) {
@@ -529,7 +571,7 @@ fun TrendLineCanvas(
                 path = predPath,
                 color = predictionColor,
                 style = Stroke(
-                    width = 3.dp.toPx(),
+                    width = 3.2.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)),
@@ -541,7 +583,7 @@ fun TrendLineCanvas(
             val center = Offset(xFor(index), yFor(point.value))
             val color = if (point.isPrediction) predictionColor else actualColor
             val radius = if (index == lastActualIndex || index == points.lastIndex) 5.5.dp.toPx() else 3.8.dp.toPx()
-            drawCircle(color = Color.White, radius = radius + 1.5.dp.toPx(), center = center)
+            drawCircle(color = pointHaloColor, radius = radius + 1.6.dp.toPx(), center = center)
             drawCircle(color = color, radius = radius, center = center)
         }
     }

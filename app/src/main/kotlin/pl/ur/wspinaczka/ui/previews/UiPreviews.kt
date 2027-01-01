@@ -28,12 +28,25 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaTheme
 
 private const val PHONE_SPEC = "spec:width=412dp,height=915dp,dpi=420"
 
-@Preview(name = "Rejestr Dróg (Jasny)", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Rejestr Dróg · La Sportiva Light", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun RoutesLogLightPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
         ClimbingApp(
             isDarkTheme = false,
+            onToggleTheme = {},
+            initialTab = AppTab.ROUTES,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Rejestr Dróg · Vibram Dark", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun RoutesLogDarkPreview() {
+    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = true,
             onToggleTheme = {},
             initialTab = AppTab.ROUTES,
             cragsOverride = SampleData.fallbackCrags,
@@ -249,6 +262,20 @@ fun ProfilePredictionRopePreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
         ClimbingApp(
             isDarkTheme = false,
+            onToggleTheme = {},
+            initialProfileOpen = true,
+            initialProfileCategory = ClimbingCategory.ROPE,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Profil i Predykcja · Vibram Dark", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun ProfilePredictionDarkPreview() {
+    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = true,
             onToggleTheme = {},
             initialProfileOpen = true,
             initialProfileCategory = ClimbingCategory.ROPE,
