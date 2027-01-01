@@ -48,10 +48,9 @@ import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.GradeScale
-import pl.ur.wspinaczka.data.ProjectRoute
 import pl.ur.wspinaczka.data.SampleData
-import pl.ur.wspinaczka.data.SkillItem
 import pl.ur.wspinaczka.ui.components.QuickLogBottomSheet
+import pl.ur.wspinaczka.ui.screens.AddProjectBottomSheet
 import pl.ur.wspinaczka.ui.screens.ConverterScreen
 import pl.ur.wspinaczka.ui.screens.ProfilePredictionScreen
 import pl.ur.wspinaczka.ui.screens.ProjectsScreen
@@ -77,6 +76,7 @@ fun ClimbingApp(
     initialTab: AppTab = AppTab.ROUTES,
     initialProfileOpen: Boolean = false,
     initialProfileCategory: ClimbingCategory = ClimbingCategory.ROPE,
+    initialPreferredSkillScale: GradeScale = GradeScale.KURTYKA,
     cragsOverride: List<CragRegion>? = null,
 ) {
     val context = LocalContext.current
@@ -87,7 +87,9 @@ fun ClimbingApp(
     var currentTab by remember { mutableStateOf(initialTab) }
     var isProfileOpen by remember { mutableStateOf(initialProfileOpen) }
     var profileCategory by remember { mutableStateOf(initialProfileCategory) }
+    var preferredSkillScale by remember { mutableStateOf(initialPreferredSkillScale) }
     var showQuickLogSheet by remember { mutableStateOf(false) }
+    var showAddProjectSheet by remember { mutableStateOf(false) }
     var disclaimerAccepted by remember { mutableStateOf(false) }
 
     var entries by remember { mutableStateOf(SampleData.initialEntries) }
@@ -96,8 +98,6 @@ fun ClimbingApp(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-
-    val showFab = !isProfileOpen && (currentTab == AppTab.ROUTES || currentTab == AppTab.PROJECTS)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -153,14 +153,28 @@ fun ClimbingApp(
             )
         },
         floatingActionButton = {
-            if (showFab) {
-                ExtendedFloatingActionButton(
-                    onClick = { showQuickLogSheet = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                    text = { Text("Quick-Log") },
-                )
+            if (!isProfileOpen) {
+                when (currentTab) {
+                    AppTab.ROUTES -> {
+                        ExtendedFloatingActionButton(
+                            onClick = { showQuickLogSheet = true },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            text = { Text("Quick-Log") },
+                        )
+                    }
+                    AppTab.PROJECTS -> {
+                        ExtendedFloatingActionButton(
+                            onClick = { showAddProjectSheet = true },
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            text = { Text("Nowy projekt") },
+                        )
+                    }
+                    else -> Unit
+                }
             }
         },
         bottomBar = {
@@ -214,19 +228,26 @@ fun ClimbingApp(
                             profileCategory = category
                             isProfileOpen = true
                         },
+                        onUpdateEntry = { updated ->
+                            entries = entries.map { if (it.id == updated.id) updated else it }
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Zaktualizowano szczegóły przejścia „${updated.name}”")
+                            }
+                        },
+                        onDeleteEntry = { id ->
+                            val removed = entries.find { it.id == id }
+                            entries = entries.filterNot { it.id == id }
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Usunięto wpis „${removed?.name ?: ""}”")
+                            }
+                        },
                     )
                     AppTab.PROJECTS -> ProjectsScreen(
                         projects = projects,
-                        onAddAttempt = { projectId ->
-                            projects = projects.map { proj ->
-                                if (proj.id == projectId) {
-                                    proj.copy(
-                                        attempts = proj.attempts + 1,
-                                        targetProgress = (proj.targetProgress + 0.05f).coerceAtMost(0.98f),
-                                    )
-                                } else {
-                                    proj
-                                }
+                        onUpdateProject = { updated ->
+                            projects = projects.map { if (it.id == updated.id) updated else it }
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Zapisano zmiany w projekcie „${updated.name}” (${updated.routeCompletionPercent}%)")
                             }
                         },
                         onMarkCompleted = { completedProject ->
@@ -236,28 +257,31 @@ fun ClimbingApp(
                                 name = completedProject.name,
                                 gradeDisplay = completedProject.grade,
                                 secondaryGrade = completedProject.secondaryGrade,
-                                scale = if (completedProject.category == ClimbingCategory.BOULDER) {
-                                    GradeScale.FONT
-                                } else {
-                                    GradeScale.KURTYKA
-                                },
+                                scale = completedProject.scale,
                                 category = completedProject.category,
                                 discipline = completedProject.discipline,
                                 style = AscentStyle.RP,
                                 region = completedProject.region,
                                 sector = completedProject.sector,
-                                attempts = completedProject.attempts,
+                                attempts = completedProject.attempts.coerceAtLeast(1),
                                 dateLabel = "Dzisiaj",
-                                gpsTagged = true,
+                                gpsTagged = completedProject.discipline != pl.ur.wspinaczka.data.Discipline.INDOOR,
+                                formation = completedProject.discipline.label,
+                                lengthOrMoves = completedProject.totalSegmentsLabel,
+                                conditions = completedProject.gearAndConditionsNote,
+                                perceivedFeel = "Zrealizowany projekt (100% drogi)",
+                                betaNotes = "Crux: ${completedProject.cruxNote}\n${completedProject.betaNotes}",
                             )
                             entries = listOf(newEntry) + entries
                             scope.launch {
-                                snackbarHostState.showSnackbar("Dodano „${completedProject.name}” do rejestru dróg!")
+                                snackbarHostState.showSnackbar("Gratulacje! „${completedProject.name}” przeniesiono do Rejestru Dróg!")
                             }
                         },
                     )
                     AppTab.SKILLS -> SkillsScreen(
                         skills = skills,
+                        preferredScale = preferredScaleForSkills(preferredSkillScale),
+                        onSelectPreferredScale = { preferredSkillScale = it },
                         safetyTopics = SampleData.safetyTopics,
                         disclaimerAccepted = disclaimerAccepted,
                         onToggleSkill = { skillId ->
@@ -287,4 +311,20 @@ fun ClimbingApp(
             },
         )
     }
+
+    if (showAddProjectSheet) {
+        AddProjectBottomSheet(
+            crags = crags,
+            onDismiss = { showAddProjectSheet = false },
+            onAddProject = { newProject ->
+                projects = listOf(newProject) + projects
+                showAddProjectSheet = false
+                scope.launch {
+                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name} (${newProject.routeCompletionPercent}%)")
+                }
+            },
+        )
+    }
 }
+
+private fun preferredScaleForSkills(scale: GradeScale): GradeScale = scale

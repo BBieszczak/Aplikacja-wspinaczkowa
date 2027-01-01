@@ -20,9 +20,9 @@ enum class AscentStyle(
     val label: String,
     val description: String,
 ) {
-    OS("OS", "On-Sight", "Pierwsza próba bez znajomości drogi"),
-    FL("FL", "Flash", "Pierwsza próba z patentami (beta)"),
-    RP("RP", "Redpoint", "Przejście z dołem po wypracowaniu ruchów"),
+    OS("OS", "On-Sight", "Pierwsza próba bez wcześniejszej znajomości drogi i patentów"),
+    FL("FL", "Flash", "Pierwsza próba po obejrzeniu przejścia lub otrzymaniu podpowiedzi (bety)"),
+    RP("RP", "Redpoint", "Czyste przejście z dołem (lub całości baldu) po wcześniejszym wypracowaniu ruchów"),
 }
 
 enum class GradeScale(
@@ -30,10 +30,61 @@ enum class GradeScale(
     val shortLabel: String,
     val description: String,
 ) {
-    KURTYKA("Skala Kurtyki", "Kurtyki", "Polska skala skałkowa i tatrzańska"),
-    FRENCH("Skala Francuska", "Francuska", "Międzynarodowa skala dla dróg z liną"),
-    FONT("Skala Fontainebleau", "Font", "Europejska skala boulderowa"),
-    V_SCALE("V-Scale (Hueco)", "V-Scale", "Amerykańska skala boulderowa"),
+    KURTYKA("Skala Kurtyki", "Kurtyki", "Polska skala skałkowa i tatrzańska (I – VI.9+)"),
+    FRENCH("Skala Francuska", "Francuska", "Międzynarodowa skala dla dróg z liną (1 – 10a)"),
+    FONT("Skala Fontainebleau", "Font", "Europejska skala boulderowa (3 – 9A+)"),
+    V_SCALE("V-Scale (Hueco)", "V-Scale", "Amerykańska skala boulderowa (VB – V18)"),
+}
+
+enum class SkillTier(
+    val title: String,
+    private val kurtykaRange: String,
+    private val frenchRange: String,
+    private val fontRange: String,
+    private val vScaleRange: String,
+) {
+    FOUNDATION(
+        title = "Podstawy",
+        kurtykaRange = "I – V+",
+        frenchRange = "1 – 5c+",
+        fontRange = "3 – 5",
+        vScaleRange = "VB – V1",
+    ),
+    INTERMEDIATE(
+        title = "Średni",
+        kurtykaRange = "VI- – VI.1+",
+        frenchRange = "6a – 6b+",
+        fontRange = "5+ – 6B",
+        vScaleRange = "V2 – V4",
+    ),
+    ADVANCED(
+        title = "Zaawansowany",
+        kurtykaRange = "VI.2 – VI.3+",
+        frenchRange = "6c – 7a+",
+        fontRange = "6B+ – 6C+",
+        vScaleRange = "V4 – V6",
+    ),
+    EXPERT(
+        title = "Ekspert",
+        kurtykaRange = "VI.4 – VI.5+",
+        frenchRange = "7b – 7c+",
+        fontRange = "7A – 7B+",
+        vScaleRange = "V7 – V9",
+    ),
+    ELITE(
+        title = "Wyczynowy",
+        kurtykaRange = "VI.6 – VI.9+",
+        frenchRange = "8a – 9c+",
+        fontRange = "7C – 9A+",
+        vScaleRange = "V10 – V18",
+    );
+
+    fun rangeFor(scale: GradeScale): String = when (scale) {
+        GradeScale.KURTYKA -> kurtykaRange
+        GradeScale.FRENCH -> frenchRange
+        GradeScale.FONT -> fontRange
+        GradeScale.V_SCALE -> vScaleRange
+    }
 }
 
 data class ClimbEntry(
@@ -50,6 +101,21 @@ data class ClimbEntry(
     val attempts: Int,
     val dateLabel: String,
     val gpsTagged: Boolean = false,
+    val formation: String = "Pion i lekkie przewieszenie",
+    val lengthOrMoves: String = "18 m · 7 wpinek",
+    val conditions: String = "12°C · Dobre tarcie, sucho",
+    val perceivedFeel: String = "W punkt dla wyceny",
+    val betaNotes: String = "Kluczowe ustawienie stóp przed wyjściem z trudności i spokojny oddech na reście.",
+    val coordinatesLabel: String = "50.5739°N, 19.5276°E",
+)
+
+data class ProjectUpdateLog(
+    val id: String,
+    val dateLabel: String,
+    val previousPercent: Int,
+    val newPercent: Int,
+    val sessionAttempts: Int,
+    val note: String,
 )
 
 data class ProjectRoute(
@@ -57,25 +123,40 @@ data class ProjectRoute(
     val name: String,
     val grade: String,
     val secondaryGrade: String,
+    val scale: GradeScale = GradeScale.KURTYKA,
     val category: ClimbingCategory,
     val discipline: Discipline,
     val region: String,
     val sector: String,
     val attempts: Int,
-    val targetProgress: Float,
+    /** Realny procent przewspinanej drogi (0..100), niezależny od liczby wstawek */
+    val routeCompletionPercent: Int,
+    val highPointLabel: String,
+    val totalSegmentsLabel: String,
     val cruxNote: String,
-    val statusNote: String,
+    val betaNotes: String,
+    val gearAndConditionsNote: String,
+    val history: List<ProjectUpdateLog>,
 )
 
 data class SkillItem(
     val id: String,
-    val levelRange: String,
+    val tier: SkillTier,
+    val specificRangeByScale: Map<GradeScale, String>,
     val categoryLabel: String,
     val title: String,
+    val shortSummary: String,
     val biomechanicsDetail: String,
-    val drillHint: String,
+    val stepByStepExecution: List<String>,
+    val whenToUse: String,
+    val commonMistakes: List<String>,
+    val trainingDrills: List<String>,
+    val masteryBenchmark: String,
     val mastered: Boolean,
-)
+) {
+    fun gradeRangeFor(scale: GradeScale): String =
+        specificRangeByScale[scale] ?: tier.rangeFor(scale)
+}
 
 data class SafetyTopic(
     val id: String,

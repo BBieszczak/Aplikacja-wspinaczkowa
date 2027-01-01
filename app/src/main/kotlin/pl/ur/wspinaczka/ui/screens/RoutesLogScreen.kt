@@ -1,10 +1,8 @@
 package pl.ur.wspinaczka.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,23 +19,38 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Landscape
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.AscentStyle
@@ -54,6 +68,8 @@ import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.Discipline
+import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.ui.components.AscentStyleBadge
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
@@ -61,17 +77,25 @@ import pl.ur.wspinaczka.ui.components.GradeSquareBadge
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutesLogScreen(
     entries: List<ClimbEntry>,
     ropeAnalytics: CategoryAnalytics,
     boulderAnalytics: CategoryAnalytics,
     onOpenProfile: (ClimbingCategory) -> Unit,
+    onUpdateEntry: (ClimbEntry) -> Unit = {},
+    onDeleteEntry: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
     var selectedDiscipline by remember { mutableStateOf<Discipline?>(null) }
     var selectedStyle by remember { mutableStateOf<AscentStyle?>(null) }
+    var selectedEntryId by remember { mutableStateOf<String?>(null) }
+
+    val selectedEntry = remember(entries, selectedEntryId) {
+        entries.find { it.id == selectedEntryId }
+    }
 
     val filteredEntries = remember(entries, query, selectedDiscipline, selectedStyle) {
         entries.filter { entry ->
@@ -91,7 +115,7 @@ fun RoutesLogScreen(
         contentPadding = PaddingValues(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Wyszukiwarka M3 (zgodna z "search" na odręcznym szkicu)
+        // Wyszukiwarka M3
         item {
             Surface(
                 shape = CircleShape,
@@ -148,7 +172,7 @@ fun RoutesLogScreen(
             }
         }
 
-        // Karuzela M3 (wykres + osobne liczniki Bouldering / Lina ze szkicu + skuteczność stylów)
+        // Karuzela M3
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -227,10 +251,17 @@ fun RoutesLogScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Ostatnie przejścia",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Column {
+                    Text(
+                        text = "Ostatnie przejścia",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Dotknij kafelka, aby zobaczyć pełne dane i notatki",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = "${filteredEntries.size} wpisów",
                     style = MaterialTheme.typography.labelMedium,
@@ -239,7 +270,7 @@ fun RoutesLogScreen(
             }
         }
 
-        // Lista dróg i baldów
+        // Lista klikalnych dróg i baldów
         if (filteredEntries.isEmpty()) {
             item {
                 Surface(
@@ -267,9 +298,356 @@ fun RoutesLogScreen(
             items(filteredEntries, key = { it.id }) { entry ->
                 ClimbEntryCard(
                     entry = entry,
+                    onClick = { selectedEntryId = entry.id },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
+        }
+    }
+
+    // Arkusz pełnych szczegółów przejścia po kliknięciu w kafelek
+    selectedEntry?.let { entry ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { selectedEntryId = null },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            RouteDetailSheetContent(
+                entry = entry,
+                onDismiss = { selectedEntryId = null },
+                onSaveDetails = { updated ->
+                    onUpdateEntry(updated)
+                    selectedEntryId = null
+                },
+                onDelete = {
+                    onDeleteEntry(entry.id)
+                    selectedEntryId = null
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun RouteDetailSheetContent(
+    entry: ClimbEntry,
+    onDismiss: () -> Unit,
+    onSaveDetails: (ClimbEntry) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isBoulder = entry.category == ClimbingCategory.BOULDER
+    val badgeBg = if (isBoulder) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val badgeFg = if (isBoulder) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+
+    val convertedAllScales = remember(entry.scale, entry.gradeDisplay) {
+        ScaleConverter.convert(entry.scale, entry.gradeDisplay)
+    }
+
+    var isEditing by remember(entry.id) { mutableStateOf(false) }
+    var editedBeta by remember(entry.id, entry.betaNotes) { mutableStateOf(entry.betaNotes) }
+    var editedConditions by remember(entry.id, entry.conditions) { mutableStateOf(entry.conditions) }
+    var editedFeel by remember(entry.id, entry.perceivedFeel) { mutableStateOf(entry.perceivedFeel) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Nagłówek szczegółów drogi
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            GradeSquareBadge(
+                grade = entry.gradeDisplay,
+                secondaryGrade = entry.secondaryGrade,
+                containerColor = badgeBg,
+                contentColor = badgeFg,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${entry.region} · ${entry.sector}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Zamknij")
+            }
+        }
+
+        // Styl przejścia, próby i data
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AscentStyleBadge(style = entry.style)
+                        Text(
+                            text = entry.style.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = "${entry.attempts} ${attemptsWord(entry.attempts)} · ${entry.dateLabel}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    text = entry.style.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Porównanie wyceny we wszystkich 4 skalach
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Wycena w 4 systemach",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GradeScale.entries.forEach { scale ->
+                        val isNative = scale == entry.scale
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isNative) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            ) {
+                                Text(
+                                    text = scale.shortLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isNative) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                                Text(
+                                    text = convertedAllScales.rangesByScale[scale] ?: entry.gradeDisplay,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isNative) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Szczegółowe parametry przejścia
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                DetailInfoRow(
+                    icon = Icons.Outlined.Landscape,
+                    label = "Formacja i typ skały",
+                    value = entry.formation,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                DetailInfoRow(
+                    icon = Icons.Outlined.Straighten,
+                    label = "Długość / asekuracja / ruchy",
+                    value = entry.lengthOrMoves,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                DetailInfoRow(
+                    icon = Icons.Outlined.Thermostat,
+                    label = "Warunki przejścia",
+                    value = editedConditions,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                DetailInfoRow(
+                    icon = Icons.Outlined.Explore,
+                    label = "Współrzędne GPS / obiekt",
+                    value = "${entry.coordinatesLabel} · Odczucie: $editedFeel",
+                )
+            }
+        }
+
+        // Notatki i patenty (beta) + tryb edycji
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Notatki z przejścia i beta",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = { isEditing = !isEditing }) {
+                        Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isEditing) "Podgląd" else "Edytuj")
+                    }
+                }
+
+                if (isEditing) {
+                    OutlinedTextField(
+                        value = editedBeta,
+                        onValueChange = { editedBeta = it },
+                        label = { Text("Opis patentu / przebieg przejścia") },
+                        minLines = 3,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editedConditions,
+                        onValueChange = { editedConditions = it },
+                        label = { Text("Warunki (temperatura, tarcie)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editedFeel,
+                        onValueChange = { editedFeel = it },
+                        label = { Text("Odczuwalna wycena") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            onSaveDetails(
+                                entry.copy(
+                                    betaNotes = editedBeta.trim().ifEmpty { entry.betaNotes },
+                                    conditions = editedConditions.trim().ifEmpty { entry.conditions },
+                                    perceivedFeel = editedFeel.trim().ifEmpty { entry.perceivedFeel },
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Zapisz zmiany w przejściu")
+                    }
+                } else {
+                    Text(
+                        text = editedBeta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = onDelete,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.DeleteOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Usuń wpis z rejestru", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun DetailInfoRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -505,6 +883,7 @@ private fun StyleRateCarouselCard(
 @Composable
 private fun ClimbEntryCard(
     entry: ClimbEntry,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
@@ -521,6 +900,7 @@ private fun ClimbEntryCard(
     }
 
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 1.dp,
@@ -564,14 +944,26 @@ private fun ClimbEntryCard(
                 )
 
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    DisciplinePill(discipline = entry.discipline)
-                    Text(
-                        text = "${entry.attempts} ${attemptsWord(entry.attempts)} · ${entry.dateLabel}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (entry.dateLabel == "Dzisiaj") semantic.ropeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DisciplinePill(discipline = entry.discipline)
+                        Text(
+                            text = "${entry.attempts} ${attemptsWord(entry.attempts)} · ${entry.dateLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (entry.dateLabel == "Dzisiaj") semantic.ropeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = "Szczegóły przejścia",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -581,6 +973,6 @@ private fun ClimbEntryCard(
 
 private fun attemptsWord(count: Int): String = when {
     count == 1 -> "próba"
-    count in 2..4 -> "próby"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "próby"
     else -> "prób"
 }

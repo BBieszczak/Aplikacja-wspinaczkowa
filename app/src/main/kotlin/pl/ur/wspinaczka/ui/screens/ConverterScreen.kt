@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +30,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,13 +45,15 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ConverterScreen(
+    initialScale: GradeScale = GradeScale.FRENCH,
+    initialGrade: String = "7a",
     modifier: Modifier = Modifier,
 ) {
-    // Domyślnie Francuska 7a -> pokazuje przedział Kurtyki VI.2+ – VI.3 (przykład z audytu #2)
-    var sourceScale by remember { mutableStateOf(GradeScale.FRENCH) }
-    var selectedGrade by remember { mutableStateOf("7a") }
+    var sourceScale by remember { mutableStateOf(initialScale) }
+    var selectedGrade by remember { mutableStateOf(initialGrade) }
 
     val grades = remember(sourceScale) { ScaleConverter.gradesFor(sourceScale) }
+    val presets = remember(sourceScale) { ScaleConverter.quickPresetsFor(sourceScale) }
     val currentIndex = remember(grades, selectedGrade) {
         grades.indexOf(selectedGrade).coerceAtLeast(0)
     }
@@ -66,7 +69,7 @@ fun ConverterScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Karta wyboru skali źródłowej i wyceny (przeliczanie na żywo, brak przycisku KONWERTUJ — Audyt #1)
+        // Karta wyboru skali źródłowej i wyceny (pełne spektrum aż do 9c / 9c+ / 10a)
         item {
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -93,7 +96,7 @@ fun ConverterScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "Skala wejściowa",
+                                text = "Skala wejściowa (${grades.size} stopni)",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -102,7 +105,7 @@ fun ConverterScreen(
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
-                                text = "Na żywo",
+                                text = "${grades.first()} – ${grades.last()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -139,7 +142,7 @@ fun ConverterScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = sourceScale.label,
                                     style = MaterialTheme.typography.labelMedium,
@@ -159,7 +162,25 @@ fun ConverterScreen(
                         }
                     }
 
-                    // Suwak do płynnego przeliczania
+                    // Szybkie skoki po całym spektrum (np. od 4b przez 7a aż do 9c i 10a)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        presets.forEach { preset ->
+                            AssistChip(
+                                onClick = { selectedGrade = preset.grade },
+                                label = {
+                                    Text(
+                                        text = preset.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    // Suwak do płynnego przeliczania pełnej skali
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Slider(
                             value = currentIndex.toFloat(),
@@ -178,15 +199,18 @@ fun ConverterScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(grades.first(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Przesuń, aby przeliczyć", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Pełny zakres: przesuń lub wybierz stopień", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(grades.last(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
-                    // Szybki pasek wycen (startuje w okolicy wybranej wyceny, np. 7a)
+                    // Pełny pasek wszystkich wycen (podąża za wybraną wyceną)
                     val gradeListState = rememberLazyListState(
                         initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0),
                     )
+                    LaunchedEffect(sourceScale, currentIndex) {
+                        gradeListState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+                    }
                     LazyRow(
                         state = gradeListState,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -229,7 +253,7 @@ fun ConverterScreen(
             }
         }
 
-        // 3 karty wynikowe dla pozostałych skal (przedziały zamiast sztywnego 1:1)
+        // 3 karty wynikowe dla pozostałych skal
         items(targetScales.size) { idx ->
             val targetScale = targetScales[idx]
             val rangeValue = conversion.rangesByScale[targetScale] ?: "—"
@@ -279,7 +303,7 @@ fun ConverterScreen(
             }
         }
 
-        // Notatka metodyczna o przedziałach wycen (Audyt #2)
+        // Notatka metodyczna o wybranym poziomie
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -299,7 +323,7 @@ fun ConverterScreen(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Dlaczego przedziały, a nie 1:1?",
+                            text = "Charakterystyka stopnia $selectedGrade (${sourceScale.shortLabel})",
                             style = MaterialTheme.typography.labelLarge,
                         )
                         Text(

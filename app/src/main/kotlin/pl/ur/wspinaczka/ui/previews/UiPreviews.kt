@@ -10,11 +10,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.ui.AppTab
 import pl.ur.wspinaczka.ui.ClimbingApp
 import pl.ur.wspinaczka.ui.components.QuickLogSheetContent
+import pl.ur.wspinaczka.ui.screens.ConverterScreen
+import pl.ur.wspinaczka.ui.screens.ProjectDetailSheetContent
+import pl.ur.wspinaczka.ui.screens.RouteDetailSheetContent
 import pl.ur.wspinaczka.ui.screens.SafetyDisclaimerDialog
+import pl.ur.wspinaczka.ui.screens.SkillDetailSheetContent
 import pl.ur.wspinaczka.ui.theme.WspinaczkaTheme
 
 private const val PHONE_SPEC = "spec:width=412dp,height=915dp,dpi=420"
@@ -29,6 +34,26 @@ fun RoutesLogLightPreview() {
             initialTab = AppTab.ROUTES,
             cragsOverride = SampleData.fallbackCrags,
         )
+    }
+}
+
+@Preview(name = "Szczegóły Przejścia", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun RouteDetailSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                RouteDetailSheetContent(
+                    entry = SampleData.initialEntries.first(),
+                    onDismiss = {},
+                    onSaveDetails = {},
+                    onDelete = {},
+                )
+            }
+        }
     }
 }
 
@@ -64,7 +89,7 @@ fun QuickLogSheetPreview() {
     }
 }
 
-@Preview(name = "Lista Projektów", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Lista Projektów (% drogi)", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun ProjectsScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -77,7 +102,27 @@ fun ProjectsScreenPreview() {
     }
 }
 
-@Preview(name = "Baza Umiejętności", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Szczegóły i Postęp Projektu", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun ProjectDetailSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                ProjectDetailSheetContent(
+                    project = SampleData.initialProjects.first(),
+                    onDismiss = {},
+                    onSaveProject = {},
+                    onMarkCompleted = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Baza Umiejętności (Skala Francuska)", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun SkillsScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -85,8 +130,29 @@ fun SkillsScreenPreview() {
             isDarkTheme = false,
             onToggleTheme = {},
             initialTab = AppTab.SKILLS,
+            initialPreferredSkillScale = GradeScale.FRENCH,
             cragsOverride = SampleData.fallbackCrags,
         )
+    }
+}
+
+@Preview(name = "Przewodnik Umiejętności", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun SkillDetailSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                SkillDetailSheetContent(
+                    skill = SampleData.initialSkills[7], // Aktywne haczenie pięty (Heel Hook)
+                    preferredScale = GradeScale.FRENCH,
+                    onToggleMastered = {},
+                    onDismiss = {},
+                )
+            }
+        }
     }
 }
 
@@ -109,16 +175,16 @@ fun SafetyDisclaimerDialogPreview() {
     }
 }
 
-@Preview(name = "Konwerter Skali (na żywo)", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Konwerter Skali (do 9c / 10a)", showBackground = true, device = PHONE_SPEC)
 @Composable
 fun ConverterScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
-        ClimbingApp(
-            isDarkTheme = false,
-            onToggleTheme = {},
-            initialTab = AppTab.CONVERTER,
-            cragsOverride = SampleData.fallbackCrags,
-        )
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            ConverterScreen(
+                initialScale = GradeScale.FRENCH,
+                initialGrade = "9c",
+            )
+        }
     }
 }
 

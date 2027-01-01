@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,8 @@ fun QuickLogSheetContent(
     var selectedGrade by remember { mutableStateOf("VI.3") }
     var selectedStyle by remember { mutableStateOf(AscentStyle.RP) }
     var attempts by remember { mutableIntStateOf(1) }
+    var formationAndLength by remember { mutableStateOf("") }
+    var betaNotes by remember { mutableStateOf("") }
 
     val matchingCrags = remember(selectedDiscipline, crags) {
         crags.filter { it.discipline == selectedDiscipline }.ifEmpty { crags }
@@ -96,12 +99,7 @@ fun QuickLogSheetContent(
     var selectedCrag by remember(matchingCrags) { mutableStateOf(matchingCrags.first()) }
 
     val availableGrades = remember(selectedScale) {
-        when (selectedScale) {
-            GradeScale.KURTYKA -> listOf("VI", "VI+", "VI.1", "VI.1+", "VI.2", "VI.2+", "VI.3", "VI.3+", "VI.4")
-            GradeScale.FRENCH -> listOf("6a", "6a+", "6b", "6b+", "6c", "6c+", "7a", "7a+", "7b")
-            GradeScale.FONT -> listOf("6A", "6A+", "6B", "6B+", "6C", "6C+", "7A", "7A+")
-            GradeScale.V_SCALE -> listOf("V2", "V3", "V4", "V5", "V6", "V7")
-        }
+        ScaleConverter.gradesFor(selectedScale)
     }
 
     val category = if (selectedDiscipline == Discipline.BOULDERING) {
@@ -126,7 +124,7 @@ fun QuickLogSheetContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -152,11 +150,11 @@ fun QuickLogSheetContent(
                 }
                 Column {
                     Text(
-                        text = "Quick-Log · 10 sekund",
+                        text = "Quick-Log · Nowe przejście",
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "Szybki wpis przejścia z podpowiedzią GPS",
+                        text = "Szybki wpis z lokalizacją GPS i notatkami",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -179,7 +177,7 @@ fun QuickLogSheetContent(
                             selectedGrade = "6B+"
                         } else if (discipline == Discipline.ROPE_OUTDOOR && selectedScale == GradeScale.FONT) {
                             selectedScale = GradeScale.KURTYKA
-                            selectedGrade = "VI.2+"
+                            selectedGrade = "VI.3"
                         }
                     },
                     shape = SegmentedButtonDefaults.itemShape(
@@ -202,7 +200,7 @@ fun QuickLogSheetContent(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        // Podpowiedź GPS z lokalnego JSON (Audyt #4)
+        // Podpowiedź GPS z lokalnego JSON
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +242,7 @@ fun QuickLogSheetContent(
             )
         }
 
-        // Skala i wycena
+        // Skala i pełny zakres wycen
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -277,6 +275,10 @@ fun QuickLogSheetContent(
             val gradeListState = rememberLazyListState(
                 initialFirstVisibleItemIndex = (availableGrades.indexOf(selectedGrade) - 2).coerceAtLeast(0),
             )
+            LaunchedEffect(selectedScale) {
+                val target = (availableGrades.indexOf(selectedGrade) - 2).coerceAtLeast(0)
+                gradeListState.scrollToItem(target)
+            }
             LazyRow(
                 state = gradeListState,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -291,7 +293,7 @@ fun QuickLogSheetContent(
             }
         }
 
-        // Styl przejścia + liczba wstawek (Audyt: wymagane pola OS/FL/RP)
+        // Styl przejścia + liczba prób
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -319,7 +321,7 @@ fun QuickLogSheetContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("Wstawki", style = MaterialTheme.typography.labelLarge)
+                Text("Próby", style = MaterialTheme.typography.labelLarge)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -345,10 +347,37 @@ fun QuickLogSheetContent(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        // Opcjonalne szczegóły przejścia
+        OutlinedTextField(
+            value = formationAndLength,
+            onValueChange = { formationAndLength = it },
+            label = { Text("Długość / wpinki / formacja (opcjonalnie)") },
+            placeholder = { Text(if (category == ClimbingCategory.BOULDER) "np. 8 ruchów · przewieszony kant" else "np. 20 m · 8 wpinek · przewieszenie") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        OutlinedTextField(
+            value = betaNotes,
+            onValueChange = { betaNotes = it },
+            label = { Text("Notatki z przejścia / patent (opcjonalnie)") },
+            placeholder = { Text("np. Kluczowa pięta przed 5. wpinką, dobre tarcie") },
+            minLines = 2,
+            maxLines = 3,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(2.dp))
 
         Button(
             onClick = {
+                val coordsText = if (selectedDiscipline == Discipline.INDOOR) {
+                    "Obiekt halowy · ${selectedCrag.region}"
+                } else {
+                    "${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E"
+                }
                 val entry = ClimbEntry(
                     id = "quick_${System.currentTimeMillis()}",
                     name = routeName.trim().ifEmpty { "Nowe przejście (${selectedCrag.sector.substringBefore(" ·")})" },
@@ -363,6 +392,14 @@ fun QuickLogSheetContent(
                     attempts = attempts,
                     dateLabel = "Dzisiaj",
                     gpsTagged = selectedDiscipline != Discipline.INDOOR,
+                    formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
+                    lengthOrMoves = formationAndLength.trim().ifEmpty {
+                        if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga z liną"
+                    },
+                    conditions = "Zapisano przez Quick-Log",
+                    perceivedFeel = "W punkt dla wyceny",
+                    betaNotes = betaNotes.trim().ifEmpty { "Brak dodatkowych notatek z przejścia — możesz je uzupełnić po kliknięciu w kafelek drogi." },
+                    coordinatesLabel = coordsText,
                 )
                 onSave(entry)
             },
