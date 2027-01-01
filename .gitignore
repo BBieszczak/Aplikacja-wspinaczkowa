@@ -1,16 +1,32 @@
+# Pliki budowania Gradle i Androida
 *.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Konfiguracja lokalna (zawiera ścieżki do SDK)
 local.properties
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iws
+*.ipr
+
+# Pliki logów i tymczasowe
+*.log
+heapdump-*.hprof
+
+# Klucze podpisywania aplikacji (bezpieczeństwo)
+*.jks
+*.keystore
+
+# Systemy operacyjne
+.DS_Store
+Thumbs.db
