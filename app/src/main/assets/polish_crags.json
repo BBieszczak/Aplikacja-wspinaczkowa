@@ -1,0 +1,119 @@
+[
+  {
+    "id": "jura_podlesice",
+    "region": "Jura Krakowsko-Częstochowska",
+    "sector": "Podlesice · Góra Zborów",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.5739,
+    "longitude": 19.5276,
+    "rockType": "Wapień"
+  },
+  {
+    "id": "jura_kobylanska",
+    "region": "Jura Krakowsko-Częstochowska",
+    "sector": "Dolina Kobylańska",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.1636,
+    "longitude": 19.7493,
+    "rockType": "Wapień"
+  },
+  {
+    "id": "jura_bedkowska",
+    "region": "Jura Krakowsko-Częstochowska",
+    "sector": "Dolina Będkowska · Sokolica",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.1818,
+    "longitude": 19.7436,
+    "rockType": "Wapień"
+  },
+  {
+    "id": "jura_rzedkowice",
+    "region": "Jura Krakowsko-Częstochowska",
+    "sector": "Skały Rzędkowickie · Okiennik",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.5782,
+    "longitude": 19.4765,
+    "rockType": "Wapień"
+  },
+  {
+    "id": "sokoliki_sokolik",
+    "region": "Sokoliki (Rudawy Janowickie)",
+    "sector": "Sokolik Mały i Duży",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.8698,
+    "longitude": 15.8648,
+    "rockType": "Granit"
+  },
+  {
+    "id": "sokoliki_krzyzna",
+    "region": "Sokoliki (Rudawy Janowickie)",
+    "sector": "Krzyżna Góra",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 50.8618,
+    "longitude": 15.8706,
+    "rockType": "Granit"
+  },
+  {
+    "id": "tatry_mnich",
+    "region": "Tatry Wysokie",
+    "sector": "Morskie Oko · Mnich",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 49.1933,
+    "longitude": 20.0561,
+    "rockType": "Granit"
+  },
+  {
+    "id": "tatry_koscielec",
+    "region": "Tatry Wysokie",
+    "sector": "Hala Gąsienicowa · Kościelec",
+    "discipline": "ROPE_OUTDOOR",
+    "latitude": 49.2254,
+    "longitude": 20.0148,
+    "rockType": "Granit"
+  },
+  {
+    "id": "boulder_ciezkowice",
+    "region": "Pogórze Ciężkowickie",
+    "sector": "Skamieniałe Miasto · Ciężkowice",
+    "discipline": "BOULDERING",
+    "latitude": 49.7767,
+    "longitude": 20.9639,
+    "rockType": "Piaskowiec"
+  },
+  {
+    "id": "boulder_zimny_dol",
+    "region": "Jura Krakowsko-Częstochowska",
+    "sector": "Zimny Dół · Czułów",
+    "discipline": "BOULDERING",
+    "latitude": 50.0574,
+    "longitude": 19.7082,
+    "rockType": "Wapień"
+  },
+  {
+    "id": "indoor_flywall",
+    "region": "Rzeszów",
+    "sector": "FlyWall Rzeszów (Indoor)",
+    "discipline": "INDOOR",
+    "latitude": 50.0412,
+    "longitude": 21.9991,
+    "rockType": "Panel"
+  },
+  {
+    "id": "indoor_avatar",
+    "region": "Kraków",
+    "sector": "Avatar Centrala Ruchu (Indoor)",
+    "discipline": "INDOOR",
+    "latitude": 50.0722,
+    "longitude": 19.9977,
+    "rockType": "Panel"
+  },
+  {
+    "id": "indoor_murall",
+    "region": "Warszawa",
+    "sector": "Murall Krakowska (Indoor)",
+    "discipline": "INDOOR",
+    "latitude": 52.1924,
+    "longitude": 20.9554,
+    "rockType": "Panel"
+  }
+]

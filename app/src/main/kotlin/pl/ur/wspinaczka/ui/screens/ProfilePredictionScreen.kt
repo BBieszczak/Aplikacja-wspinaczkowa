@@ -1,0 +1,406 @@
+package pl.ur.wspinaczka.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import pl.ur.wspinaczka.data.CategoryAnalytics
+import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.ui.components.TrendLineCanvas
+
+@Composable
+fun ProfilePredictionScreen(
+    selectedCategory: ClimbingCategory,
+    onSelectCategory: (ClimbingCategory) -> Unit,
+    ropeAnalytics: CategoryAnalytics,
+    boulderAnalytics: CategoryAnalytics,
+    modifier: Modifier = Modifier,
+) {
+    val analytics = if (selectedCategory == ClimbingCategory.ROPE) ropeAnalytics else boulderAnalytics
+    val actualColor = if (selectedCategory == ClimbingCategory.ROPE) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+    val predictionColor = if (selectedCategory == ClimbingCategory.ROPE) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.tertiary
+    }
+    val maxPyramidCount = (analytics.pyramid.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Karta profilu wspinacza
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                    ) {
+                        Text(
+                            text = "BB",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Bartosz Bieszczak",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Rejony bazowe: Jura, Sokoliki, Tatry · FlyWall",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Ścisłe rozdzielenie statystyk Lina vs Bouldering (Audyt #2)
+        item {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                ClimbingCategory.entries.forEachIndexed { index, category ->
+                    SegmentedButton(
+                        selected = selectedCategory == category,
+                        onClick = { onSelectCategory(category) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = ClimbingCategory.entries.size,
+                        ),
+                        label = { Text(category.label) },
+                    )
+                }
+            }
+        }
+
+        // Kafelek KPI: predykcja kolejnego poziomu
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = if (selectedCategory == ClimbingCategory.ROPE) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "PREDYKCJA FORMY · ${selectedCategory.label.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = analytics.currentLevel,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = actualColor,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = analytics.predictedLevel,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = predictionColor,
+                        )
+                    }
+                    Text(
+                        text = "Realistyczne okno gotowości: ${analytics.predictedWindow} (model nieliniowy z pasmem niepewności)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // 3 mniejsze kafelki KPI
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SmallKpiCard(
+                    icon = Icons.Outlined.AutoGraph,
+                    value = "${analytics.osFlashRatePercent}%",
+                    label = "OS / Flash",
+                    modifier = Modifier.weight(1f),
+                )
+                SmallKpiCard(
+                    icon = Icons.Outlined.Schedule,
+                    value = analytics.sessionsPerWeek,
+                    label = "Częstotliwość",
+                    modifier = Modifier.weight(1f),
+                )
+                SmallKpiCard(
+                    icon = Icons.Outlined.Speed,
+                    value = analytics.avgAttemptsToSend,
+                    label = "Śr. wstawek",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Wykres trendu z nieliniową krzywą i strefą niepewności
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Wykres trendu i prognoza",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LegendDot(color = actualColor, label = "Historia")
+                            LegendDot(color = predictionColor, label = "Prognoza")
+                        }
+                    }
+
+                    TrendLineCanvas(
+                        points = analytics.trendPoints,
+                        actualColor = actualColor,
+                        predictionColor = predictionColor,
+                        gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        showUncertaintyBand = true,
+                        modifier = Modifier.height(175.dp),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        val labelsToShow = listOf(
+                            analytics.trendPoints.first(),
+                            analytics.trendPoints[analytics.trendPoints.size / 2],
+                            analytics.trendPoints.last { !it.isPrediction },
+                            analytics.trendPoints.last(),
+                        )
+                        labelsToShow.forEach { point ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = point.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (point.label == "Teraz") FontWeight.Bold else FontWeight.Normal,
+                                    color = if (point.isPrediction) predictionColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = point.gradeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = analytics.summaryNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Piramida trudności
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Piramida trudności",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${analytics.totalAscents} łącznie",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    analytics.pyramid.forEachIndexed { idx, bar ->
+                        val ratio = (bar.count.toFloat() / maxPyramidCount).coerceIn(0.06f, 1f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = bar.grade,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(46.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio)
+                                        .height(14.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (idx == 0) predictionColor else actualColor),
+                                )
+                            }
+                            Text(
+                                text = bar.count.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(30.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallKpiCard(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 1.dp,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(
+    color: Color,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
