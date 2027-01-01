@@ -81,6 +81,8 @@ fun SkillsScreen(
     onSelectPreferredScale: (GradeScale) -> Unit,
     safetyTopics: List<SafetyTopic>,
     disclaimerAccepted: Boolean,
+    warmupDoneIds: Set<String>? = null,
+    onWarmupDoneIdsChange: ((Set<String>) -> Unit)? = null,
     onToggleSkill: (String) -> Unit,
     onAcceptDisclaimer: () -> Unit,
     modifier: Modifier = Modifier,
@@ -91,7 +93,12 @@ fun SkillsScreen(
     var pendingTopic by remember { mutableStateOf<SafetyTopic?>(null) }
     var openedTopic by remember { mutableStateOf<SafetyTopic?>(null) }
     var showWarmupSheet by remember { mutableStateOf(false) }
-    var warmupDoneIds by remember { mutableStateOf(setOf<String>()) }
+    var localWarmupDoneIds by remember { mutableStateOf(setOf<String>()) }
+    val activeWarmupDoneIds = warmupDoneIds ?: localWarmupDoneIds
+    val updateWarmupDoneIds: (Set<String>) -> Unit = { updated ->
+        localWarmupDoneIds = updated
+        onWarmupDoneIdsChange?.invoke(updated)
+    }
 
     val categories = remember(skills) {
         skills.map { it.categoryLabel }.distinct()
@@ -120,7 +127,7 @@ fun SkillsScreen(
         // Wyeksponowany hero kafelek rozgrzewki na samej górze
         item {
             WarmupChecklistCard(
-                doneCount = warmupDoneIds.size,
+                doneCount = activeWarmupDoneIds.size,
                 totalCount = DefaultWarmupSteps.size,
                 onClick = { showWarmupSheet = true },
             )
@@ -357,11 +364,13 @@ fun SkillsScreen(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             WarmupChecklistSheetContent(
-                doneIds = warmupDoneIds,
+                doneIds = activeWarmupDoneIds,
                 onToggleStep = { stepId ->
-                    warmupDoneIds = if (stepId in warmupDoneIds) warmupDoneIds - stepId else warmupDoneIds + stepId
+                    updateWarmupDoneIds(
+                        if (stepId in activeWarmupDoneIds) activeWarmupDoneIds - stepId else activeWarmupDoneIds + stepId,
+                    )
                 },
-                onReset = { warmupDoneIds = emptySet() },
+                onReset = { updateWarmupDoneIds(emptySet()) },
                 onDismiss = { showWarmupSheet = false },
             )
         }
@@ -370,16 +379,18 @@ fun SkillsScreen(
 
 private data class WarmupStep(
     val id: String,
-    val title: String,
-    val detail: String,
+    val titlePl: String,
+    val detailPl: String,
+    val titleEn: String,
+    val detailEn: String,
 )
 
 private val DefaultWarmupSteps = listOf(
-    WarmupStep("w1", "Mobilność stawów", "Krążenia nadgarstków, łokci, barków i bioder (ok. 2–3 min)."),
-    WarmupStep("w2", "Aktywacja łopatek", "2 × 10 s spokojnego zwisu aktywnego na drążku lub dużych chwytach."),
-    WarmupStep("w3", "Rozgrzanie palców", "Delikatne obciążanie dużych krawądek (2 × 8 s) z pełnym odpoczynkiem."),
-    WarmupStep("w4", "Łatwe przejścia", "2–3 drogi lub baldy wyraźnie poniżej Twojego maksa, skupione na cichych stopach."),
-    WarmupStep("w5", "Gotowość do wstawek", "Spokojny oddech, magnezja i sprawdzenie węzła przed trudniejszą próbą."),
+    WarmupStep("w1", "Mobilność stawów", "Krążenia nadgarstków, łokci, barków i bioder (ok. 2–3 min).", "Joint mobility", "Wrist, elbow, shoulder and hip circles (~2–3 min)."),
+    WarmupStep("w2", "Aktywacja łopatek", "2 × 10 s spokojnego zwisu aktywnego na drążku lub dużych chwytach.", "Scapular activation", "2 × 10s calm active hang on a bar or jugs."),
+    WarmupStep("w3", "Rozgrzanie palców", "Delikatne obciążanie dużych krawądek (2 × 8 s) z pełnym odpoczynkiem.", "Finger warm-up", "Gentle loading on big edges (2 × 8s) with full rest."),
+    WarmupStep("w4", "Łatwe przejścia", "2–3 drogi lub baldy wyraźnie poniżej Twojego maksa, skupione na cichych stopach.", "Easy climbs", "2–3 easy routes or boulders focused on quiet footwork."),
+    WarmupStep("w5", "Gotowość do wstawek", "Spokojny oddech, magnezja i sprawdzenie węzła przed trudniejszą próbą.", "Ready to try hard", "Calm breathing, chalk up, and partner/knot check before harder tries."),
 )
 
 @Composable
@@ -528,6 +539,7 @@ internal fun WarmupChecklistSheetContent(
     onDismiss: () -> Unit,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
+    val isEn = isEnglish()
     val doneCount = doneIds.size
     val totalCount = DefaultWarmupSteps.size
 
@@ -545,11 +557,11 @@ internal fun WarmupChecklistSheetContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Rozgrzewka przed sesją",
+                    text = tr("Rozgrzewka przed sesją", "Pre-session warm-up"),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(
-                    text = "Odhacz kolejne kroki ($doneCount / $totalCount)",
+                    text = if (isEn) "Check off each step ($doneCount / $totalCount)" else "Odhacz kolejne kroki ($doneCount / $totalCount)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -562,7 +574,7 @@ internal fun WarmupChecklistSheetContent(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Resetuj")
+                    Text(tr("Resetuj", "Reset"))
                 }
             }
         }
@@ -599,12 +611,12 @@ internal fun WarmupChecklistSheetContent(
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = step.title,
+                            text = if (isEn) step.titleEn else step.titlePl,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = step.detail,
+                            text = if (isEn) step.detailEn else step.detailPl,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -618,7 +630,10 @@ internal fun WarmupChecklistSheetContent(
             shape = CircleShape,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (doneCount == totalCount) "Zaczynam wspinanie!" else "Zamknij")
+            Text(
+                if (doneCount == totalCount) tr("Zaczynam wspinanie!", "Ready to climb!")
+                else tr("Zamknij", "Close"),
+            )
         }
     }
 }

@@ -57,6 +57,8 @@ import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,14 +171,14 @@ fun QuickLogSheetContent(
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "Dowolny rejon lub ścianka · szybki zapis",
+                        text = tr("Dowolny rejon lub ścianka · szybki zapis", "Any crag or gym · quick log"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(tr("Anuluj", "Cancel"))
             }
         }
 
@@ -208,8 +210,8 @@ fun QuickLogSheetContent(
         OutlinedTextField(
             value = routeName,
             onValueChange = { routeName = it },
-            label = { Text("Nazwa drogi lub baldu") },
-            placeholder = { Text("np. Rysa z Okapem") },
+            label = { Text(tr("Nazwa drogi lub baldu", "Route or boulder name")) },
+            placeholder = { Text(tr("np. Rysa z Okapem", "e.g. Overhang Crack")) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -233,7 +235,7 @@ fun QuickLogSheetContent(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Lokalizacja / rejon",
+                        text = tr("Lokalizacja / rejon", "Location / region"),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -248,7 +250,7 @@ fun QuickLogSheetContent(
                     },
                     label = {
                         Text(
-                            text = "Dodaj lokalizację",
+                            text = tr("Dodaj lokalizację", "Add location"),
                             style = MaterialTheme.typography.labelSmall,
                         )
                     },

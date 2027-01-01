@@ -89,7 +89,9 @@ import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.LocalMeasurementUnit
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.UnitConverter
 import pl.ur.wspinaczka.data.isEnglish
 import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
@@ -654,18 +656,18 @@ fun RoutesFilterSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Filtry i lokalizacje",
+                text = tr("Filtry i lokalizacje", "Filters & locations"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             TextButton(onClick = onClearAll) {
-                Text("Wyczyść wszystko")
+                Text(tr("Wyczyść wszystko", "Clear all"))
             }
         }
 
         // Sortowanie
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Sortowanie listy", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Sortowanie listy", "Sort order"), style = MaterialTheme.typography.labelLarge)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 RouteSortOrder.entries.forEachIndexed { idx, order ->
                     SegmentedButton(
@@ -789,12 +791,12 @@ fun RoutesFilterSheetContent(
 
         Button(
             onClick = onApply,
-            shape = RoundedCornerShape(16.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
         ) {
-            Text("Pokaż wyniki")
+            Text(tr("Pokaż wyniki", "Show results"))
         }
     }
 }
@@ -968,22 +970,23 @@ fun RouteDetailSheetContent(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val activeUnit = LocalMeasurementUnit.current
                 DetailInfoRow(
                     icon = Icons.Outlined.Landscape,
-                    label = "Formacja i typ skały",
+                    label = tr("Formacja i typ skały", "Formation & rock type"),
                     value = entry.formation,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
                     icon = Icons.Outlined.Straighten,
-                    label = "Długość / asekuracja / ruchy",
-                    value = entry.lengthOrMoves,
+                    label = tr("Długość / asekuracja / ruchy", "Length / protection / moves"),
+                    value = UnitConverter.formatMeasurementsInText(entry.lengthOrMoves, activeUnit),
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
                     icon = Icons.Outlined.Thermostat,
-                    label = "Warunki przejścia",
-                    value = editedConditions,
+                    label = tr("Warunki przejścia", "Conditions"),
+                    value = UnitConverter.formatMeasurementsInText(editedConditions, activeUnit),
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
