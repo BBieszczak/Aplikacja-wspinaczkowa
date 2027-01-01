@@ -21,16 +21,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
@@ -60,6 +76,18 @@ fun ProfilePredictionScreen(
     }
     val predictionColor = MaterialTheme.colorScheme.tertiary
     val maxPyramidCount = (analytics.pyramid.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
+
+    var showEditGoalDialog by remember { mutableStateOf(false) }
+    var ropeGoalCount by remember { mutableIntStateOf(50) }
+    var ropeCompletedCount by remember { mutableIntStateOf(32) }
+    var ropeGoalGrade by remember { mutableStateOf("VI.4") }
+    var boulderGoalCount by remember { mutableIntStateOf(80) }
+    var boulderCompletedCount by remember { mutableIntStateOf(54) }
+    var boulderGoalGrade by remember { mutableStateOf("7A") }
+
+    val activeGoalCount = if (selectedCategory == ClimbingCategory.ROPE) ropeGoalCount else boulderGoalCount
+    val activeCompletedCount = if (selectedCategory == ClimbingCategory.ROPE) ropeCompletedCount else boulderCompletedCount
+    val activeGoalGrade = if (selectedCategory == ClimbingCategory.ROPE) ropeGoalGrade else boulderGoalGrade
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -125,6 +153,18 @@ fun ProfilePredictionScreen(
                     )
                 }
             }
+        }
+
+        // Prosty cel sezonowy użytkownika
+        item {
+            SeasonalGoalCard(
+                category = selectedCategory,
+                completedAscents = activeCompletedCount,
+                targetAscents = activeGoalCount,
+                targetGrade = activeGoalGrade,
+                accentColor = actualColor,
+                onEditClick = { showEditGoalDialog = true },
+            )
         }
 
         // Kafelek KPI: predykcja kolejnego poziomu
@@ -343,6 +383,28 @@ fun ProfilePredictionScreen(
             }
         }
     }
+
+    if (showEditGoalDialog) {
+        EditSeasonalGoalDialog(
+            category = selectedCategory,
+            initialCompleted = activeCompletedCount,
+            initialTarget = activeGoalCount,
+            initialGrade = activeGoalGrade,
+            onDismiss = { showEditGoalDialog = false },
+            onSave = { newCompleted, newTarget, newGrade ->
+                if (selectedCategory == ClimbingCategory.ROPE) {
+                    ropeCompletedCount = newCompleted
+                    ropeGoalCount = newTarget
+                    ropeGoalGrade = newGrade
+                } else {
+                    boulderCompletedCount = newCompleted
+                    boulderGoalCount = newTarget
+                    boulderGoalGrade = newGrade
+                }
+                showEditGoalDialog = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -405,4 +467,189 @@ private fun LegendDot(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun SeasonalGoalCard(
+    category: ClimbingCategory,
+    completedAscents: Int,
+    targetAscents: Int,
+    targetGrade: String,
+    accentColor: Color,
+    onEditClick: () -> Unit,
+) {
+    val semantic = WspinaczkaThemeTokens.semantic
+    val safeTarget = targetAscents.coerceAtLeast(1)
+    val ratio = (completedAscents.toFloat() / safeTarget).coerceIn(0f, 1f)
+    val percent = (ratio * 100f).roundToInt()
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, semantic.hairline),
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Flag,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Cel sezonowy · ${category.label}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                TextButton(
+                    onClick = onEditClick,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Edytuj", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column {
+                    Text(
+                        text = "$completedAscents / $safeTarget przejść ($percent%)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Wycena docelowa: $targetGrade",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { ratio },
+                color = accentColor,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditSeasonalGoalDialog(
+    category: ClimbingCategory,
+    initialCompleted: Int,
+    initialTarget: Int,
+    initialGrade: String,
+    onDismiss: () -> Unit,
+    onSave: (completed: Int, target: Int, grade: String) -> Unit,
+) {
+    var completed by remember(initialCompleted) { mutableIntStateOf(initialCompleted) }
+    var target by remember(initialTarget) { mutableIntStateOf(initialTarget) }
+    var grade by remember(initialGrade) { mutableStateOf(initialGrade) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cel sezonowy · ${category.label}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Ustaw prosty cel, który chcesz śledzić w tym sezonie.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Zrobione przejścia:", style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { completed = (completed - 1).coerceAtLeast(0) }) {
+                            Icon(Icons.Outlined.Remove, contentDescription = "Zmniejsz")
+                        }
+                        Text(
+                            text = completed.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        IconButton(onClick = { completed += 1 }) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Zwiększ")
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Cel (liczba przejść):", style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { target = (target - 5).coerceAtLeast(5) }) {
+                            Icon(Icons.Outlined.Remove, contentDescription = "Zmniejsz cel")
+                        }
+                        Text(
+                            text = target.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        IconButton(onClick = { target += 5 }) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Zwiększ cel")
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = grade,
+                    onValueChange = { grade = it },
+                    label = { Text("Docelowa wycena") },
+                    placeholder = { Text("np. VI.4, 7b+, 7A") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(completed, target, grade.trim().ifEmpty { initialGrade }) },
+                shape = CircleShape,
+            ) {
+                Text("Zapisz")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        },
+    )
 }

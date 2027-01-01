@@ -1,5 +1,9 @@
 package pl.ur.wspinaczka.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,15 +32,18 @@ import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -71,6 +78,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.AscentStyle
@@ -107,8 +116,10 @@ fun RoutesLogScreen(
     onAddCustomCrag: (CragRegion) -> Unit = {},
     onUpdateEntry: (ClimbEntry) -> Unit = {},
     onDeleteEntry: (String) -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var selectedDiscipline by remember { mutableStateOf<Discipline?>(null) }
     var selectedStyle by remember { mutableStateOf<AscentStyle?>(null) }
@@ -118,6 +129,7 @@ fun RoutesLogScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     var showStyleGuideDialog by remember { mutableStateOf(false) }
     var showAddLocationDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
     var selectedEntryId by remember { mutableStateOf<String?>(null) }
 
     val selectedEntry = remember(entries, selectedEntryId) {
@@ -302,7 +314,7 @@ fun RoutesLogScreen(
                         onClick = {
                             selectedStyle = if (selectedStyle == style) null else style
                         },
-                        label = { Text("${style.code} · ${style.beginnerHint}") },
+                        label = { Text("${style.label} · ${style.beginnerHint}") },
                     )
                 }
                 AssistChip(
@@ -310,7 +322,7 @@ fun RoutesLogScreen(
                     leadingIcon = {
                         Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Style OS/FL/RP?") },
+                    label = { Text("Opis stylów przejść") },
                 )
                 AssistChip(
                     onClick = { showAddLocationDialog = true },
@@ -370,11 +382,26 @@ fun RoutesLogScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = "${filteredEntries.size} wpisów",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${filteredEntries.size} wpisów",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { showExportDialog = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Eksport", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
 
@@ -487,6 +514,103 @@ fun RoutesLogScreen(
             },
         )
     }
+
+    if (showExportDialog) {
+        val exportText = remember(filteredEntries) {
+            formatRoutesExportText(filteredEntries)
+        }
+        ExportRoutesDialog(
+            routeCount = filteredEntries.size,
+            exportText = exportText,
+            onCopy = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Lista przejść", exportText))
+                showExportDialog = false
+                onShowMessage("Skopiowano listę przejść (${filteredEntries.size} wpisów)")
+            },
+            onShare = {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Moja lista przejść")
+                    putExtra(Intent.EXTRA_TEXT, exportText)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Udostępnij listę przejść"))
+                showExportDialog = false
+            },
+            onDismiss = { showExportDialog = false },
+        )
+    }
+}
+
+private fun formatRoutesExportText(entries: List<ClimbEntry>): String = buildString {
+    appendLine("Lista przejść (${entries.size} wpisów)")
+    appendLine("────────────────────────")
+    entries.forEachIndexed { idx, entry ->
+        val attemptsWord = when {
+            entry.attempts == 1 -> "1 próba"
+            entry.attempts % 10 in 2..4 && entry.attempts % 100 !in 12..14 -> "${entry.attempts} próby"
+            else -> "${entry.attempts} prób"
+        }
+        appendLine("${idx + 1}. ${entry.name} · ${entry.gradeDisplay} (${entry.secondaryGrade}) · ${entry.style.code}")
+        appendLine("   ${entry.sector} · $attemptsWord · ${entry.dateLabel}")
+    }
+}
+
+@Composable
+private fun ExportRoutesDialog(
+    routeCount: Int,
+    exportText: String,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Eksport listy przejść") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Podgląd tekstu do skopiowania lub udostępnienia ($routeCount wpisów):",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = exportText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier
+                            .height(180.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onShare, shape = CircleShape) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Udostępnij")
+                }
+                Button(onClick = onCopy, shape = CircleShape) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Kopiuj")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Zamknij")
+            }
+        },
+    )
 }
 
 @Composable
@@ -598,9 +722,7 @@ fun RoutesFilterSheetContent(
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            AscentStyleBadge(style = style, showFriendlyLabel = false)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${style.label} — ${style.beginnerHint}",

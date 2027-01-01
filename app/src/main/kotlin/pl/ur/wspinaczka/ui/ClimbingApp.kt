@@ -287,6 +287,11 @@ fun ClimbingApp(
                                 snackbarHostState.showSnackbar("Usunięto wpis „${removed?.name ?: ""}”")
                             }
                         },
+                        onShowMessage = { msg ->
+                            scope.launch {
+                                snackbarHostState.showSnackbar(msg)
+                            }
+                        },
                     )
                     AppTab.PROJECTS -> ProjectsScreen(
                         projects = projects,

@@ -1,5 +1,6 @@
 package pl.ur.wspinaczka.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +30,8 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Verified
@@ -83,6 +87,8 @@ fun SkillsScreen(
     var selectedSkillId by remember { mutableStateOf<String?>(null) }
     var pendingTopic by remember { mutableStateOf<SafetyTopic?>(null) }
     var openedTopic by remember { mutableStateOf<SafetyTopic?>(null) }
+    var showWarmupSheet by remember { mutableStateOf(false) }
+    var warmupDoneIds by remember { mutableStateOf(setOf<String>()) }
 
     val categories = remember(skills) {
         skills.map { it.categoryLabel }.distinct()
@@ -219,6 +225,11 @@ fun SkillsScreen(
                         )
                     }
                 }
+                WarmupChecklistCard(
+                    doneCount = warmupDoneIds.size,
+                    totalCount = DefaultWarmupSteps.size,
+                    onClick = { showWarmupSheet = true },
+                )
             }
         }
 
@@ -322,6 +333,217 @@ fun SkillsScreen(
                 topic = topic,
                 onDismiss = { openedTopic = null },
             )
+        }
+    }
+
+    if (showWarmupSheet) {
+        val warmupSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showWarmupSheet = false },
+            sheetState = warmupSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            WarmupChecklistSheetContent(
+                doneIds = warmupDoneIds,
+                onToggleStep = { stepId ->
+                    warmupDoneIds = if (stepId in warmupDoneIds) warmupDoneIds - stepId else warmupDoneIds + stepId
+                },
+                onReset = { warmupDoneIds = emptySet() },
+                onDismiss = { showWarmupSheet = false },
+            )
+        }
+    }
+}
+
+private data class WarmupStep(
+    val id: String,
+    val title: String,
+    val detail: String,
+)
+
+private val DefaultWarmupSteps = listOf(
+    WarmupStep("w1", "Mobilność stawów", "Krążenia nadgarstków, łokci, barków i bioder (ok. 2–3 min)."),
+    WarmupStep("w2", "Aktywacja łopatek", "2 × 10 s spokojnego zwisu aktywnego na drążku lub dużych chwytach."),
+    WarmupStep("w3", "Rozgrzanie palców", "Delikatne obciążanie dużych krawądek (2 × 8 s) z pełnym odpoczynkiem."),
+    WarmupStep("w4", "Łatwe przejścia", "2–3 drogi lub baldy wyraźnie poniżej Twojego maksa, skupione na cichych stopach."),
+    WarmupStep("w5", "Gotowość do wstawek", "Spokojny oddech, magnezja i sprawdzenie węzła przed trudniejszą próbą."),
+)
+
+@Composable
+private fun WarmupChecklistCard(
+    doneCount: Int,
+    totalCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = WspinaczkaThemeTokens.semantic
+    val progress = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount
+    val allDone = doneCount == totalCount && totalCount > 0
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, semantic.hairline),
+        tonalElevation = 0.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (allDone) semantic.styleOsContainer else MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Icon(
+                        imageVector = if (allDone) Icons.Outlined.CheckCircle else Icons.Outlined.SelfImprovement,
+                        contentDescription = null,
+                        tint = if (allDone) semantic.onStyleOsContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Rozgrzewka przed sesją",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (allDone) {
+                            "Gotowe! Jesteś rozgrzany ($doneCount / $totalCount)"
+                        } else {
+                            "Krótka checklista · $doneCount / $totalCount kroków"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                color = if (allDone) semantic.onStyleOsContainer else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun WarmupChecklistSheetContent(
+    doneIds: Set<String>,
+    onToggleStep: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val semantic = WspinaczkaThemeTokens.semantic
+    val doneCount = doneIds.size
+    val totalCount = DefaultWarmupSteps.size
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Rozgrzewka przed sesją",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    text = "Odhacz kolejne kroki ($doneCount / $totalCount)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (doneCount > 0) {
+                TextButton(onClick = onReset) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Resetuj")
+                }
+            }
+        }
+
+        LinearProgressIndicator(
+            progress = { if (totalCount == 0) 0f else doneCount.toFloat() / totalCount },
+            color = if (doneCount == totalCount) semantic.onStyleOsContainer else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape),
+        )
+
+        DefaultWarmupSteps.forEach { step ->
+            val checked = step.id in doneIds
+            Surface(
+                onClick = { onToggleStep(step.id) },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else semantic.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = if (checked) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = step.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = step.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = onDismiss,
+            shape = CircleShape,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (doneCount == totalCount) "Zaczynam wspinanie!" else "Zamknij")
         }
     }
 }
