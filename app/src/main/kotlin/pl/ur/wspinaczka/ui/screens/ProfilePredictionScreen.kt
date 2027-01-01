@@ -65,6 +65,14 @@ fun ProfilePredictionScreen(
     onSelectCategory: (ClimbingCategory) -> Unit,
     ropeAnalytics: CategoryAnalytics,
     boulderAnalytics: CategoryAnalytics,
+    displayName: String = "Bartosz Bieszczak",
+    initials: String = "BB",
+    homeRegion: String = "Jura, Sokoliki, Tatry · FlyWall",
+    initialRopeGoalCount: Int = 50,
+    initialRopeGoalGrade: String = "VI.4",
+    initialBoulderGoalCount: Int = 80,
+    initialBoulderGoalGrade: String = "7A",
+    onSaveSeasonGoal: (category: ClimbingCategory, targetCount: Int, targetGrade: String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
@@ -78,12 +86,12 @@ fun ProfilePredictionScreen(
     val maxPyramidCount = (analytics.pyramid.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
 
     var showEditGoalDialog by remember { mutableStateOf(false) }
-    var ropeGoalCount by remember { mutableIntStateOf(50) }
+    var ropeGoalCount by remember(initialRopeGoalCount) { mutableIntStateOf(initialRopeGoalCount) }
     var ropeCompletedCount by remember { mutableIntStateOf(32) }
-    var ropeGoalGrade by remember { mutableStateOf("VI.4") }
-    var boulderGoalCount by remember { mutableIntStateOf(80) }
+    var ropeGoalGrade by remember(initialRopeGoalGrade) { mutableStateOf(initialRopeGoalGrade) }
+    var boulderGoalCount by remember(initialBoulderGoalCount) { mutableIntStateOf(initialBoulderGoalCount) }
     var boulderCompletedCount by remember { mutableIntStateOf(54) }
-    var boulderGoalGrade by remember { mutableStateOf("7A") }
+    var boulderGoalGrade by remember(initialBoulderGoalGrade) { mutableStateOf(initialBoulderGoalGrade) }
 
     val activeGoalCount = if (selectedCategory == ClimbingCategory.ROPE) ropeGoalCount else boulderGoalCount
     val activeCompletedCount = if (selectedCategory == ClimbingCategory.ROPE) ropeCompletedCount else boulderCompletedCount
@@ -117,7 +125,7 @@ fun ProfilePredictionScreen(
                             .border(1.dp, semantic.hairline, CircleShape),
                     ) {
                         Text(
-                            text = "BB",
+                            text = initials,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -125,11 +133,11 @@ fun ProfilePredictionScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Bartosz Bieszczak",
+                            text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Rejony bazowe: Jura, Sokoliki, Tatry · FlyWall",
+                            text = homeRegion,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -401,6 +409,7 @@ fun ProfilePredictionScreen(
                     boulderGoalCount = newTarget
                     boulderGoalGrade = newGrade
                 }
+                onSaveSeasonGoal(selectedCategory, newTarget, newGrade)
                 showEditGoalDialog = false
             },
         )

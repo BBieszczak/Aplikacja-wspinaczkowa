@@ -13,6 +13,7 @@ import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.UserPreferences
 import pl.ur.wspinaczka.ui.AppTab
 import pl.ur.wspinaczka.ui.ClimbingApp
 import pl.ur.wspinaczka.ui.components.QuickLogSheetContent
@@ -279,6 +280,71 @@ fun ProfilePredictionDarkPreview() {
             onToggleTheme = {},
             initialProfileOpen = true,
             initialProfileCategory = ClimbingCategory.ROPE,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Onboarding · Krok 1 (Light)", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun OnboardingStep1Preview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(onboardingCompleted = false),
+            initialShowOnboarding = true,
+            initialOnboardingStep = 0,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Onboarding · Krok 2 (Skale)", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun OnboardingStep2Preview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(onboardingCompleted = false),
+            initialShowOnboarding = true,
+            initialOnboardingStep = 1,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Onboarding · Krok 3 (Dark)", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun OnboardingStep3DarkPreview() {
+    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = true,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(onboardingCompleted = false),
+            initialShowOnboarding = true,
+            initialOnboardingStep = 2,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Ustawienia · Apple Light", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun SettingsScreenPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                displayName = "Bartosz Bieszczak",
+                homeRegion = "Jura, Sokoliki, Tatry",
+                preferredRopeScale = GradeScale.KURTYKA,
+                preferredBoulderScale = GradeScale.FONT,
+            ),
+            initialSettingsOpen = true,
             cragsOverride = SampleData.fallbackCrags,
         )
     }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -38,6 +36,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,32 +73,50 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.LocalizedChromeStrings
 import pl.ur.wspinaczka.data.SampleData
+import pl.ur.wspinaczka.data.UserPreferences
+import pl.ur.wspinaczka.data.chromeStringsFor
 import pl.ur.wspinaczka.ui.components.QuickLogBottomSheet
 import pl.ur.wspinaczka.ui.screens.AddProjectBottomSheet
 import pl.ur.wspinaczka.ui.screens.ConverterScreen
+import pl.ur.wspinaczka.ui.screens.OnboardingScreen
 import pl.ur.wspinaczka.ui.screens.ProfilePredictionScreen
 import pl.ur.wspinaczka.ui.screens.ProjectsScreen
 import pl.ur.wspinaczka.ui.screens.RoutesLogScreen
+import pl.ur.wspinaczka.ui.screens.SettingsScreen
 import pl.ur.wspinaczka.ui.screens.SkillsScreen
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
 enum class AppTab(
-    val label: String,
-    val title: String,
     val outlinedIcon: ImageVector,
     val filledIcon: ImageVector,
 ) {
-    ROUTES("Drogi", "Rejestr Dróg", Icons.Outlined.Terrain, Icons.Filled.Terrain),
-    PROJECTS("Projekty", "Lista Projektów", Icons.Outlined.Flag, Icons.Filled.Flag),
-    SKILLS("Umiejętności", "Baza Umiejętności", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-    CONVERTER("Konwerter", "Konwerter Skali", Icons.Outlined.SwapHoriz, Icons.Filled.SwapHoriz),
+    ROUTES(Icons.Outlined.Terrain, Icons.Filled.Terrain),
+    PROJECTS(Icons.Outlined.Flag, Icons.Filled.Flag),
+    SKILLS(Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    CONVERTER(Icons.Outlined.SwapHoriz, Icons.Filled.SwapHoriz);
+
+    fun label(strings: LocalizedChromeStrings): String = when (this) {
+        ROUTES -> strings.routesTab
+        PROJECTS -> strings.projectsTab
+        SKILLS -> strings.skillsTab
+        CONVERTER -> strings.converterTab
+    }
+
+    fun title(strings: LocalizedChromeStrings): String = when (this) {
+        ROUTES -> strings.routesTitle
+        PROJECTS -> strings.projectsTitle
+        SKILLS -> strings.skillsTitle
+        CONVERTER -> strings.converterTitle
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,22 +124,48 @@ enum class AppTab(
 fun ClimbingApp(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    userPreferences: UserPreferences = UserPreferences(onboardingCompleted = true),
+    onUpdatePreferences: (UserPreferences) -> Unit = {},
+    onResetPreferences: () -> Unit = {},
     initialTab: AppTab = AppTab.ROUTES,
     initialProfileOpen: Boolean = false,
-    initialProfileCategory: ClimbingCategory = ClimbingCategory.ROPE,
-    initialPreferredSkillScale: GradeScale = GradeScale.KURTYKA,
+    initialSettingsOpen: Boolean = false,
+    initialShowOnboarding: Boolean? = null,
+    initialOnboardingStep: Int = 0,
+    initialProfileCategory: ClimbingCategory? = null,
+    initialPreferredSkillScale: GradeScale? = null,
     cragsOverride: List<CragRegion>? = null,
 ) {
     val context = LocalContext.current
     val semantic = WspinaczkaThemeTokens.semantic
+    val strings = remember(userPreferences.language) {
+        chromeStringsFor(userPreferences.language)
+    }
+
+    var localPrefs by remember(userPreferences) { mutableStateOf(userPreferences) }
+    val updatePrefs: (UserPreferences) -> Unit = { updated ->
+        localPrefs = updated
+        onUpdatePreferences(updated)
+    }
+
+    var showOnboarding by remember(initialShowOnboarding, userPreferences.onboardingCompleted) {
+        mutableStateOf(initialShowOnboarding ?: !userPreferences.onboardingCompleted)
+    }
+    var onboardingStartStep by remember { mutableStateOf(initialOnboardingStep) }
+
     var crags by remember(cragsOverride) {
         mutableStateOf(cragsOverride ?: SampleData.loadCragRegions(context))
     }
 
     var currentTab by remember { mutableStateOf(initialTab) }
     var isProfileOpen by remember { mutableStateOf(initialProfileOpen) }
-    var profileCategory by remember { mutableStateOf(initialProfileCategory) }
-    var preferredSkillScale by remember { mutableStateOf(initialPreferredSkillScale) }
+    var isSettingsOpen by remember { mutableStateOf(initialSettingsOpen) }
+    var profileCategory by remember {
+        mutableStateOf(initialProfileCategory ?: localPrefs.defaultCategory)
+    }
+    var preferredSkillScale by remember(localPrefs.preferredDefaultScale) {
+        mutableStateOf(initialPreferredSkillScale ?: localPrefs.preferredDefaultScale)
+    }
     var showQuickLogSheet by remember { mutableStateOf(false) }
     var showAddProjectSheet by remember { mutableStateOf(false) }
     var disclaimerAccepted by remember { mutableStateOf(false) }
@@ -134,6 +177,32 @@ fun ClimbingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    if (showOnboarding) {
+        OnboardingScreen(
+            preferences = localPrefs,
+            initialStep = onboardingStartStep,
+            onPreferencesChange = updatePrefs,
+            onFinish = { completedPrefs ->
+                updatePrefs(completedPrefs.copy(onboardingCompleted = true))
+                profileCategory = completedPrefs.defaultCategory
+                preferredSkillScale = completedPrefs.preferredDefaultScale
+                isSettingsOpen = false
+                isProfileOpen = false
+                showOnboarding = false
+                scope.launch {
+                    val msg = if (completedPrefs.language == AppLanguage.EN) {
+                        "Welcome, ${completedPrefs.effectiveDisplayName}! Your preferences are saved."
+                    } else {
+                        "Witaj, ${completedPrefs.effectiveDisplayName}! Twoje ustawienia zostały zapisane."
+                    }
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+        )
+        return
+    }
+
+    val isSubScreenOpen = isProfileOpen || isSettingsOpen
     val addCustomCrag: (CragRegion) -> Unit = { newCrag ->
         crags = listOf(newCrag) + crags
         scope.launch {
@@ -151,18 +220,27 @@ fun ClimbingApp(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                     navigationIcon = {
-                        if (isProfileOpen) {
-                            IconButton(onClick = { isProfileOpen = false }) {
+                        if (isSubScreenOpen) {
+                            IconButton(
+                                onClick = {
+                                    isProfileOpen = false
+                                    isSettingsOpen = false
+                                },
+                            ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Wróć",
+                                    contentDescription = strings.backContentDesc,
                                 )
                             }
                         }
                     },
                     title = {
                         Text(
-                            text = if (isProfileOpen) "Profil i Predykcja" else currentTab.title,
+                            text = when {
+                                isSettingsOpen -> strings.settingsTitle
+                                isProfileOpen -> strings.profileTitle
+                                else -> currentTab.title(strings)
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -171,23 +249,40 @@ fun ClimbingApp(
                         IconButton(onClick = onToggleTheme) {
                             Icon(
                                 imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                contentDescription = "Przełącz motyw",
+                                contentDescription = strings.themeContentDesc,
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        if (!isProfileOpen) {
+                        if (!isSettingsOpen) {
+                            IconButton(
+                                onClick = {
+                                    isProfileOpen = false
+                                    isSettingsOpen = true
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = strings.settingsContentDesc,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        if (!isProfileOpen && !isSettingsOpen) {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .padding(end = 14.dp, start = 4.dp)
+                                    .padding(end = 14.dp, start = 2.dp)
                                     .size(34.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                     .border(1.dp, semantic.hairline, CircleShape)
-                                    .clickable { isProfileOpen = true },
+                                    .clickable {
+                                        isSettingsOpen = false
+                                        isProfileOpen = true
+                                    },
                             ) {
                                 Text(
-                                    text = "BB",
+                                    text = localPrefs.initials,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -203,7 +298,7 @@ fun ClimbingApp(
             }
         },
         floatingActionButton = {
-            if (!isProfileOpen) {
+            if (!isSubScreenOpen) {
                 when (currentTab) {
                     AppTab.ROUTES -> {
                         ExtendedFloatingActionButton(
@@ -218,7 +313,7 @@ fun ClimbingApp(
                                 hoveredElevation = 0.dp,
                             ),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Quick-Log", style = MaterialTheme.typography.labelLarge) },
+                            text = { Text(strings.quickLogFab, style = MaterialTheme.typography.labelLarge) },
                         )
                     }
                     AppTab.PROJECTS -> {
@@ -234,7 +329,7 @@ fun ClimbingApp(
                                 hoveredElevation = 0.dp,
                             ),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Nowy projekt", style = MaterialTheme.typography.labelLarge) },
+                            text = { Text(strings.newProjectFab, style = MaterialTheme.typography.labelLarge) },
                         )
                     }
                     else -> Unit
@@ -242,9 +337,10 @@ fun ClimbingApp(
             }
         },
         bottomBar = {
-            if (!isProfileOpen) {
+            if (!isSubScreenOpen) {
                 AppleFloatingBottomBar(
                     currentTab = currentTab,
+                    strings = strings,
                     onSelectTab = { currentTab = it },
                 )
             }
@@ -255,20 +351,63 @@ fun ClimbingApp(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (isProfileOpen) {
-                ProfilePredictionScreen(
+            when {
+                isSettingsOpen -> SettingsScreen(
+                    preferences = localPrefs,
+                    onUpdatePreferences = updatePrefs,
+                    onRerunOnboarding = {
+                        onboardingStartStep = 0
+                        showOnboarding = true
+                    },
+                    onResetDefaults = {
+                        val defaults = UserPreferences(onboardingCompleted = true)
+                        localPrefs = defaults
+                        onResetPreferences()
+                        scope.launch {
+                            val msg = if (defaults.language == AppLanguage.EN) {
+                                "Default settings restored"
+                            } else {
+                                "Przywrócono ustawienia domyślne"
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    },
+                )
+                isProfileOpen -> ProfilePredictionScreen(
                     selectedCategory = profileCategory,
                     onSelectCategory = { profileCategory = it },
                     ropeAnalytics = SampleData.ropeAnalytics,
                     boulderAnalytics = SampleData.boulderAnalytics,
+                    displayName = localPrefs.effectiveDisplayName,
+                    initials = localPrefs.initials,
+                    homeRegion = localPrefs.effectiveHomeRegion,
+                    initialRopeGoalCount = localPrefs.seasonGoalRopeCount,
+                    initialRopeGoalGrade = localPrefs.seasonGoalRopeGrade,
+                    initialBoulderGoalCount = localPrefs.seasonGoalBoulderCount,
+                    initialBoulderGoalGrade = localPrefs.seasonGoalBoulderGrade,
+                    onSaveSeasonGoal = { category, targetCount, targetGrade ->
+                        updatePrefs(
+                            if (category == ClimbingCategory.ROPE) {
+                                localPrefs.copy(
+                                    seasonGoalRopeCount = targetCount,
+                                    seasonGoalRopeGrade = targetGrade,
+                                )
+                            } else {
+                                localPrefs.copy(
+                                    seasonGoalBoulderCount = targetCount,
+                                    seasonGoalBoulderGrade = targetGrade,
+                                )
+                            },
+                        )
+                    },
                 )
-            } else {
-                when (currentTab) {
+                else -> when (currentTab) {
                     AppTab.ROUTES -> RoutesLogScreen(
                         entries = entries,
                         crags = crags,
                         ropeAnalytics = SampleData.ropeAnalytics,
                         boulderAnalytics = SampleData.boulderAnalytics,
+                        showFriendlyStyleLabels = localPrefs.showBeginnerStyleHints,
                         onOpenProfile = { category ->
                             profileCategory = category
                             isProfileOpen = true
@@ -342,7 +481,10 @@ fun ClimbingApp(
                         },
                         onAcceptDisclaimer = { disclaimerAccepted = true },
                     )
-                    AppTab.CONVERTER -> ConverterScreen()
+                    AppTab.CONVERTER -> ConverterScreen(
+                        initialScale = localPrefs.preferredDefaultScale,
+                        initialGrade = localPrefs.defaultConverterGrade,
+                    )
                 }
             }
         }
@@ -387,6 +529,7 @@ fun ClimbingApp(
 @Composable
 private fun AppleFloatingBottomBar(
     currentTab: AppTab,
+    strings: LocalizedChromeStrings,
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -416,6 +559,7 @@ private fun AppleFloatingBottomBar(
             ) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = currentTab == tab
+                    val label = tab.label(strings)
                     val pillColor by animateColorAsState(
                         targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -438,7 +582,7 @@ private fun AppleFloatingBottomBar(
                             .semantics {
                                 role = Role.Tab
                                 selected = isSelected
-                                contentDescription = tab.label
+                                contentDescription = label
                             }
                             .padding(
                                 horizontal = if (isSelected) 16.dp else 14.dp,
@@ -459,7 +603,7 @@ private fun AppleFloatingBottomBar(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = tab.label,
+                                    text = label,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = contentColor,

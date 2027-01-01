@@ -117,6 +117,7 @@ fun RoutesLogScreen(
     onUpdateEntry: (ClimbEntry) -> Unit = {},
     onDeleteEntry: (String) -> Unit = {},
     onShowMessage: (String) -> Unit = {},
+    showFriendlyStyleLabels: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -433,6 +434,7 @@ fun RoutesLogScreen(
             items(filteredEntries, key = { it.id }) { entry ->
                 ClimbEntryCard(
                     entry = entry,
+                    showFriendlyStyleLabel = showFriendlyStyleLabels,
                     onClick = { selectedEntryId = entry.id },
                     onStyleHelpClick = { showStyleGuideDialog = true },
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -1354,6 +1356,7 @@ private fun StyleRateCarouselCard(
 @Composable
 private fun ClimbEntryCard(
     entry: ClimbEntry,
+    showFriendlyStyleLabel: Boolean,
     onClick: () -> Unit,
     onStyleHelpClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1410,7 +1413,7 @@ private fun ClimbEntryCard(
                     Spacer(Modifier.width(6.dp))
                     AscentStyleBadge(
                         style = entry.style,
-                        showFriendlyLabel = true,
+                        showFriendlyLabel = showFriendlyStyleLabel,
                         onClick = onStyleHelpClick,
                     )
                 }
