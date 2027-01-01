@@ -79,6 +79,8 @@ import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
 import pl.ur.wspinaczka.ui.components.GradeSquareBadge
+import pl.ur.wspinaczka.ui.components.LocationPickerBottomSheet
+import pl.ur.wspinaczka.ui.components.LocationPickerField
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1033,6 +1035,7 @@ fun AddProjectBottomSheet(
         val selectedCrag = remember(matchingCrags, selectedCragId) {
             matchingCrags.find { it.id == selectedCragId } ?: matchingCrags.first()
         }
+        var showLocationPickerSheet by remember { mutableStateOf(false) }
 
         val grades = remember(selectedScale) { ScaleConverter.gradesFor(selectedScale) }
         val category = if (selectedDiscipline == Discipline.BOULDERING) ClimbingCategory.BOULDER else ClimbingCategory.ROPE
@@ -1116,18 +1119,11 @@ fun AddProjectBottomSheet(
                 )
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                matchingCrags.forEach { crag ->
-                    FilterChip(
-                        selected = selectedCrag.id == crag.id,
-                        onClick = { selectedCragId = crag.id },
-                        label = { Text(crag.sector) },
-                    )
-                }
-            }
+            LocationPickerField(
+                selectedCrag = selectedCrag,
+                totalCount = matchingCrags.size,
+                onClick = { showLocationPickerSheet = true },
+            )
 
             // Skala i docelowa wycena
             Row(
@@ -1307,6 +1303,19 @@ fun AddProjectBottomSheet(
             ) {
                 Text("Dodaj projekt do listy")
             }
+        }
+
+        if (showLocationPickerSheet) {
+            LocationPickerBottomSheet(
+                crags = matchingCrags,
+                selectedCragId = selectedCrag.id,
+                onSelectCrag = { picked -> selectedCragId = picked.id },
+                onAddNewLocation = {
+                    showLocationPickerSheet = false
+                    showAddLocationDialog = true
+                },
+                onDismiss = { showLocationPickerSheet = false },
+            )
         }
     }
 

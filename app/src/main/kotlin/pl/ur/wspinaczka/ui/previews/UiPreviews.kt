@@ -17,6 +17,7 @@ import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UserPreferences
 import pl.ur.wspinaczka.ui.AppTab
 import pl.ur.wspinaczka.ui.ClimbingApp
+import pl.ur.wspinaczka.ui.components.LocationPickerSheetContent
 import pl.ur.wspinaczka.ui.components.QuickLogSheetContent
 import pl.ur.wspinaczka.ui.screens.ConverterScreen
 import pl.ur.wspinaczka.ui.screens.ProjectDetailSheetContent
@@ -389,5 +390,26 @@ fun SettingsEnglishPreview() {
             initialSettingsOpen = true,
             cragsOverride = SampleData.fallbackCrags,
         )
+    }
+}
+
+@Preview(name = "Wybór Lokalizacji (Skalowalny)", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun LocationPickerSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                LocationPickerSheetContent(
+                    crags = SampleData.fallbackCrags,
+                    selectedCragId = SampleData.fallbackCrags.firstOrNull()?.id,
+                    onSelectCrag = {},
+                    onAddNewLocation = {},
+                    onDismiss = {},
+                )
+            }
+        }
     }
 }

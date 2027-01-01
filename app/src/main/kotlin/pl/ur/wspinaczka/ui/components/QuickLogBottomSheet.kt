@@ -100,6 +100,7 @@ fun QuickLogSheetContent(
     var betaNotes by remember { mutableStateOf("") }
 
     var showAddLocationDialog by remember { mutableStateOf(false) }
+    var showLocationPickerSheet by remember { mutableStateOf(false) }
     var showStyleGuideDialog by remember { mutableStateOf(false) }
 
     val matchingCrags = remember(selectedDiscipline, crags) {
@@ -254,24 +255,11 @@ fun QuickLogSheetContent(
                 )
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                matchingCrags.forEach { crag ->
-                    val isSelected = selectedCrag.id == crag.id
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedCragId = crag.id },
-                        label = { Text(crag.sector, maxLines = 1) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
+            LocationPickerField(
+                selectedCrag = selectedCrag,
+                totalCount = matchingCrags.size,
+                onClick = { showLocationPickerSheet = true },
+            )
 
             val locationDetails = if (selectedCrag.latitude != null && selectedCrag.longitude != null) {
                 "GPS: ${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E · ${selectedCrag.rockType}"
@@ -476,6 +464,21 @@ fun QuickLogSheetContent(
             Spacer(Modifier.size(8.dp))
             Text("Zapisz przejście", style = MaterialTheme.typography.titleSmall)
         }
+    }
+
+    if (showLocationPickerSheet) {
+        LocationPickerBottomSheet(
+            crags = matchingCrags,
+            selectedCragId = selectedCrag.id,
+            onSelectCrag = { picked ->
+                selectedCragId = picked.id
+            },
+            onAddNewLocation = {
+                showLocationPickerSheet = false
+                showAddLocationDialog = true
+            },
+            onDismiss = { showLocationPickerSheet = false },
+        )
     }
 
     if (showAddLocationDialog) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -116,6 +117,15 @@ fun SkillsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Wyeksponowany hero kafelek rozgrzewki na samej górze
+        item {
+            WarmupChecklistCard(
+                doneCount = warmupDoneIds.size,
+                totalCount = DefaultWarmupSteps.size,
+                onClick = { showWarmupSheet = true },
+            )
+        }
+
         // Karta postępu + wybór preferowanej skali przez użytkownika
         item {
             Surface(
@@ -232,11 +242,6 @@ fun SkillsScreen(
                         )
                     }
                 }
-                WarmupChecklistCard(
-                    doneCount = warmupDoneIds.size,
-                    totalCount = DefaultWarmupSteps.size,
-                    onClick = { showWarmupSheet = true },
-                )
             }
         }
 
@@ -385,69 +390,132 @@ private fun WarmupChecklistCard(
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
+    val isEn = isEnglish()
     val progress = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount
     val allDone = doneCount == totalCount && totalCount > 0
 
+    // Wyrazisty kafelek hero (Apple alternating high-contrast tile) — nie sposób go przeoczyć przed sesją
+    val cardColor = if (allDone) semantic.styleOsContainer else MaterialTheme.colorScheme.primary
+    val contentColor = if (allDone) semantic.onStyleOsContainer else MaterialTheme.colorScheme.onPrimary
+    val mutedColor = contentColor.copy(alpha = 0.85f)
+    val badgeBg = contentColor.copy(alpha = 0.16f)
+    val trackColor = contentColor.copy(alpha = 0.24f)
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, semantic.hairline),
+        shape = RoundedCornerShape(20.dp),
+        color = cardColor,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(11.dp),
-                    color = if (allDone) semantic.styleOsContainer else MaterialTheme.colorScheme.primaryContainer,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = if (allDone) Icons.Outlined.CheckCircle else Icons.Outlined.SelfImprovement,
-                        contentDescription = null,
-                        tint = if (allDone) semantic.onStyleOsContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(20.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = badgeBg,
+                    ) {
+                        Icon(
+                            imageVector = if (allDone) Icons.Outlined.CheckCircle else Icons.Outlined.SelfImprovement,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .padding(7.dp)
+                                .size(20.dp),
+                        )
+                    }
+                    Text(
+                        text = tr("PRZED SESJĄ", "BEFORE YOU CLIMB"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = mutedColor,
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
+
+                Surface(
+                    shape = CircleShape,
+                    color = badgeBg,
+                ) {
                     Text(
-                        text = tr("Rozgrzewka przed sesją", "Pre-session warm-up"),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "$doneCount / $totalCount",
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = if (allDone) {
-                            if (isEnglish()) "Ready! You're warmed up ($doneCount / $totalCount)" else "Gotowe! Jesteś rozgrzany ($doneCount / $totalCount)"
-                        } else {
-                            if (isEnglish()) "Quick checklist · $doneCount / $totalCount steps" else "Krótka checklista · $doneCount / $totalCount kroków"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = contentColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = tr("Rozgrzewka przed sesją", "Pre-session warm-up"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                )
+                Text(
+                    text = if (allDone) {
+                        tr("Gotowe! Możesz bezpiecznie zacząć trudniejsze próby.", "All set! You're warmed up for harder climbs.")
+                    } else {
+                        tr("5 szybkich kroków · ok. 10 min · odhacz przed pierwszą wstawką", "5 quick steps · ~10 min · check off before your first try")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = mutedColor,
                 )
             }
+
             LinearProgressIndicator(
                 progress = { progress },
-                color = if (allDone) semantic.onStyleOsContainer else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = contentColor,
+                trackColor = trackColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(7.dp)
                     .clip(CircleShape),
             )
+
+            Surface(
+                shape = CircleShape,
+                color = contentColor,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        text = when {
+                            allDone && isEn -> "Review warm-up"
+                            allDone -> "Podgląd rozgrzewki"
+                            doneCount > 0 && isEn -> "Continue warm-up"
+                            doneCount > 0 -> "Kontynuuj rozgrzewkę"
+                            isEn -> "Start warm-up"
+                            else -> "Rozpocznij rozgrzewkę"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cardColor,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = if (allDone) Icons.Outlined.CheckCircle else Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = cardColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }

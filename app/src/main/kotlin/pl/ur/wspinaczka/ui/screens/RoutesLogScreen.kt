@@ -98,6 +98,8 @@ import pl.ur.wspinaczka.ui.components.AscentStyleGuideDialog
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
 import pl.ur.wspinaczka.ui.components.GradeSquareBadge
+import pl.ur.wspinaczka.ui.components.RegionPickerBottomSheet
+import pl.ur.wspinaczka.ui.components.RegionPickerField
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
@@ -749,39 +751,40 @@ fun RoutesFilterSheetContent(
             }
         }
 
-        // Regiony i dodawanie własnej lokalizacji
+        // Regiony i dodawanie własnej lokalizacji (skalowalny selektor z wyszukiwarką)
+        var showRegionPicker by remember { mutableStateOf(false) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Region / Kraj / Miasto", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Region / Kraj / Miasto", "Region / Country / City"), style = MaterialTheme.typography.labelLarge)
                 AssistChip(
                     onClick = onOpenAddLocation,
                     leadingIcon = {
                         Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Dodaj własny region", style = MaterialTheme.typography.labelSmall) },
+                    label = { Text(tr("Dodaj własny region", "Add custom region"), style = MaterialTheme.typography.labelSmall) },
                 )
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                FilterChip(
-                    selected = selectedRegion == null,
-                    onClick = { onSelectRegion(null) },
-                    label = { Text("Cały świat / Wszystkie") },
-                )
-                regions.forEach { region ->
-                    FilterChip(
-                        selected = selectedRegion == region,
-                        onClick = { onSelectRegion(if (selectedRegion == region) null else region) },
-                        label = { Text(region) },
-                    )
-                }
-            }
+            RegionPickerField(
+                selectedRegion = selectedRegion,
+                totalRegionsCount = regions.size,
+                onClick = { showRegionPicker = true },
+            )
+        }
+        if (showRegionPicker) {
+            RegionPickerBottomSheet(
+                regions = regions,
+                selectedRegion = selectedRegion,
+                onSelectRegion = onSelectRegion,
+                onAddNewLocation = {
+                    showRegionPicker = false
+                    onOpenAddLocation()
+                },
+                onDismiss = { showRegionPicker = false },
+            )
         }
 
         Button(
