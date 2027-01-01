@@ -588,7 +588,23 @@ fun ClimbingApp(
                 showQuickLogSheet = false
                 currentTab = AppTab.ROUTES
                 scope.launch {
-                    snackbarHostState.showSnackbar("Zapisano: ${newEntry.name} (${newEntry.gradeDisplay} ${newEntry.style.code})")
+                    snackbarHostState.showSnackbar("Zapisano: ${newEntry.name} (${newEntry.gradeDisplay} ${newEntry.style.label})")
+                }
+            },
+            onSaveMultiple = { newEntries ->
+                entries = newEntries + entries
+                showQuickLogSheet = false
+                currentTab = AppTab.ROUTES
+                val sample = newEntries.firstOrNull()
+                if (sample != null) {
+                    scope.launch {
+                        val msg = if (newEntries.size == 1) {
+                            "Dodano: ${sample.name} (${sample.style.label})"
+                        } else {
+                            "Dodano ×${newEntries.size}: ${sample.name} (${sample.style.label})"
+                        }
+                        snackbarHostState.showSnackbar(msg)
+                    }
                 }
             },
         )

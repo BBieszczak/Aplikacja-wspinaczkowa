@@ -67,6 +67,7 @@ fun QuickLogBottomSheet(
     onAddCustomCrag: (CragRegion) -> Unit,
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
+    onSaveMultiple: ((List<ClimbEntry>) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -80,6 +81,7 @@ fun QuickLogBottomSheet(
             onAddCustomCrag = onAddCustomCrag,
             onDismiss = onDismiss,
             onSave = onSave,
+            onSaveMultiple = onSaveMultiple,
         )
     }
 }
@@ -90,12 +92,16 @@ fun QuickLogSheetContent(
     onAddCustomCrag: (CragRegion) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
+    onSaveMultiple: ((List<ClimbEntry>) -> Unit)? = null,
+    initialQuickStatsOnly: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    var selectedDiscipline by remember { mutableStateOf(Discipline.ROPE_OUTDOOR) }
+    var quickStatsOnly by remember { mutableStateOf(initialQuickStatsOnly) }
+    var batchCount by remember { mutableIntStateOf(1) }
+    var selectedDiscipline by remember { mutableStateOf(Discipline.BOULDERING) }
     var routeName by remember { mutableStateOf("") }
-    var selectedScale by remember { mutableStateOf(GradeScale.KURTYKA) }
-    var selectedGrade by remember { mutableStateOf("VI.3") }
+    var selectedScale by remember { mutableStateOf(GradeScale.FONT) }
+    var selectedGrade by remember { mutableStateOf("6B+") }
     var selectedStyle by remember { mutableStateOf(AscentStyle.RP) }
     var attempts by remember { mutableIntStateOf(1) }
     var formationAndLength by remember { mutableStateOf("") }
@@ -182,6 +188,22 @@ fun QuickLogSheetContent(
             }
         }
 
+        // Przełącznik trybu: Tylko wycena (statystyki) vs Pełne szczegóły
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = quickStatsOnly,
+                onClick = { quickStatsOnly = true },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                label = { Text(tr("Tylko wycena", "Grade only"), maxLines = 1) },
+            )
+            SegmentedButton(
+                selected = !quickStatsOnly,
+                onClick = { quickStatsOnly = false },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                label = { Text(tr("Szczegóły", "Detailed"), maxLines = 1) },
+            )
+        }
+
         // Dyscyplina
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             Discipline.entries.forEachIndexed { index, discipline ->
@@ -201,11 +223,12 @@ fun QuickLogSheetContent(
                         index = index,
                         count = Discipline.entries.size,
                     ),
-                    label = { Text(discipline.shortLabel, maxLines = 1) },
+                    label = { Text(discipline.displayShortLabel(isEnglish()), maxLines = 1) },
                 )
             }
         }
 
+        if (!quickStatsOnly) {
         // Nazwa drogi / problemu
         OutlinedTextField(
             value = routeName,
@@ -273,6 +296,7 @@ fun QuickLogSheetContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
 
         // Skala i pełny zakres wycen
@@ -386,7 +410,7 @@ fun QuickLogSheetContent(
                         },
                         label = {
                             Text(
-                                text = "${style.code} · ${style.beginnerHint}",
+                                text = style.label,
                                 fontWeight = if (selectedStyle == style) FontWeight.Bold else FontWeight.Normal,
                             )
                         },
@@ -394,18 +418,72 @@ fun QuickLogSheetContent(
                 }
             }
 
-            Text(
-                text = "${selectedStyle.label}: ${selectedStyle.description}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (!quickStatsOnly) {
+                Text(
+                    text = "${selectedStyle.label}: ${selectedStyle.displayDescription(isEnglish())}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
+        if (quickStatsOnly) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (category == ClimbingCategory.BOULDER) {
+                                tr("Liczba boulderów", "Number of boulders")
+                            } else {
+                                tr("Liczba dróg", "Number of routes")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            text = tr("Dodaj kilka sztuk jednej wyceny naraz", "Log multiple climbs of this grade at once"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilledTonalIconButton(
+                            onClick = { batchCount = (batchCount - 1).coerceAtLeast(1) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            text = "×$batchCount",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        FilledTonalIconButton(
+                            onClick = { batchCount = (batchCount + 1).coerceAtMost(25) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        } else {
         // Opcjonalne szczegóły przejścia
         OutlinedTextField(
             value = formationAndLength,
             onValueChange = { formationAndLength = it },
-            label = { Text("Długość / wpinki / formacja (opcjonalnie)") },
+            label = { Text(tr("Długość / wpinki / formacja (opcjonalnie)", "Length / bolts / angle (optional)")) },
             placeholder = { Text(if (category == ClimbingCategory.BOULDER) "np. 8 ruchów · przewieszony kant" else "np. 20 m · 8 wpinek · przewieszenie") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
@@ -415,47 +493,86 @@ fun QuickLogSheetContent(
         OutlinedTextField(
             value = betaNotes,
             onValueChange = { betaNotes = it },
-            label = { Text("Notatki z przejścia / patent (opcjonalnie)") },
-            placeholder = { Text("np. Kluczowa pięta przed 5. wpinką, dobre tarcie") },
+            label = { Text(tr("Notatki z przejścia / patent (opcjonalnie)", "Notes / beta (optional)")) },
+            placeholder = { Text(tr("np. Kluczowa pięta przed 5. wpinką, dobre tarcie", "e.g. Key heel hook before bolt 5")) },
             minLines = 2,
             maxLines = 3,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+        }
 
         Spacer(Modifier.height(2.dp))
 
+        val isEn = isEnglish()
         Button(
             onClick = {
-                val coordsText = if (selectedCrag.latitude != null && selectedCrag.longitude != null) {
-                    "${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E"
+                val now = System.currentTimeMillis()
+                if (quickStatsOnly) {
+                    val baseLabel = if (category == ClimbingCategory.BOULDER) "Boulder $selectedGrade" else "${if (isEn) "Route" else "Droga"} $selectedGrade"
+                    val list = List(batchCount) { idx ->
+                        ClimbEntry(
+                            id = "stat_${now}_$idx",
+                            name = baseLabel,
+                            gradeDisplay = selectedGrade,
+                            secondaryGrade = converted.rangesByScale[secondaryScale] ?: "—",
+                            scale = selectedScale,
+                            category = category,
+                            discipline = selectedDiscipline,
+                            style = selectedStyle,
+                            region = if (isEn) "Stats" else "Statystyki",
+                            sector = if (selectedDiscipline == Discipline.INDOOR) {
+                                if (isEn) "Gym · quick stat" else "Ścianka · szybki wpis"
+                            } else {
+                                if (isEn) "Quick stat" else "Szybki wpis"
+                            },
+                            attempts = attempts,
+                            dateLabel = "Dzisiaj",
+                            gpsTagged = false,
+                            formation = selectedDiscipline.label,
+                            lengthOrMoves = if (category == ClimbingCategory.BOULDER) "Boulder" else "Droga",
+                            conditions = "Szybki wpis do statystyk",
+                            perceivedFeel = "—",
+                            betaNotes = "",
+                            coordinatesLabel = "—",
+                        )
+                    }
+                    if (onSaveMultiple != null) {
+                        onSaveMultiple(list)
+                    } else {
+                        list.forEach(onSave)
+                    }
                 } else {
-                    "${selectedCrag.region} · ${selectedCrag.rockType}"
+                    val coordsText = if (selectedCrag.latitude != null && selectedCrag.longitude != null) {
+                        "${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E"
+                    } else {
+                        "${selectedCrag.region} · ${selectedCrag.rockType}"
+                    }
+                    val entry = ClimbEntry(
+                        id = "quick_$now",
+                        name = routeName.trim().ifEmpty { "Nowe przejście (${selectedCrag.sector.substringBefore(" ·")})" },
+                        gradeDisplay = selectedGrade,
+                        secondaryGrade = converted.rangesByScale[secondaryScale] ?: "—",
+                        scale = selectedScale,
+                        category = category,
+                        discipline = selectedDiscipline,
+                        style = selectedStyle,
+                        region = selectedCrag.region,
+                        sector = selectedCrag.sector,
+                        attempts = attempts,
+                        dateLabel = "Dzisiaj",
+                        gpsTagged = selectedCrag.latitude != null && selectedDiscipline != Discipline.INDOOR,
+                        formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
+                        lengthOrMoves = formationAndLength.trim().ifEmpty {
+                            if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga z liną"
+                        },
+                        conditions = "Zapisano przez Quick-Log",
+                        perceivedFeel = "W punkt dla wyceny",
+                        betaNotes = betaNotes.trim().ifEmpty { "Brak dodatkowych notatek z przejścia — możesz je uzupełnić po kliknięciu w kafelek drogi." },
+                        coordinatesLabel = coordsText,
+                    )
+                    onSave(entry)
                 }
-                val entry = ClimbEntry(
-                    id = "quick_${System.currentTimeMillis()}",
-                    name = routeName.trim().ifEmpty { "Nowe przejście (${selectedCrag.sector.substringBefore(" ·")})" },
-                    gradeDisplay = selectedGrade,
-                    secondaryGrade = converted.rangesByScale[secondaryScale] ?: "—",
-                    scale = selectedScale,
-                    category = category,
-                    discipline = selectedDiscipline,
-                    style = selectedStyle,
-                    region = selectedCrag.region,
-                    sector = selectedCrag.sector,
-                    attempts = attempts,
-                    dateLabel = "Dzisiaj",
-                    gpsTagged = selectedCrag.latitude != null && selectedDiscipline != Discipline.INDOOR,
-                    formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
-                    lengthOrMoves = formationAndLength.trim().ifEmpty {
-                        if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga z liną"
-                    },
-                    conditions = "Zapisano przez Quick-Log",
-                    perceivedFeel = "W punkt dla wyceny",
-                    betaNotes = betaNotes.trim().ifEmpty { "Brak dodatkowych notatek z przejścia — możesz je uzupełnić po kliknięciu w kafelek drogi." },
-                    coordinatesLabel = coordsText,
-                )
-                onSave(entry)
             },
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
@@ -464,7 +581,15 @@ fun QuickLogSheetContent(
         ) {
             Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("Zapisz przejście", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = if (quickStatsOnly) {
+                    if (batchCount > 1) tr("Dodaj ×$batchCount do statystyk", "Add ×$batchCount to stats")
+                    else tr("Dodaj do statystyk", "Add to stats")
+                } else {
+                    tr("Zapisz przejście", "Save climb")
+                },
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
 
