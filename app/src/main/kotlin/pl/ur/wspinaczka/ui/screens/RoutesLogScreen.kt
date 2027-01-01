@@ -322,7 +322,7 @@ fun RoutesLogScreen(
                         onClick = {
                             selectedStyle = if (selectedStyle == style) null else style
                         },
-                        label = { Text("${style.label} · ${style.displayHint(isEn)}") },
+                        label = { Text(style.label) },
                     )
                 }
                 AssistChip(
@@ -737,11 +737,11 @@ fun RoutesFilterSheetContent(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${style.label} — ${style.beginnerHint}",
+                                    text = style.label,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 Text(
-                                    text = style.description,
+                                    text = style.displayDescription(isEnglish()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
