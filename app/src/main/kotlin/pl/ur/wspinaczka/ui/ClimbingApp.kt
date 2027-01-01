@@ -47,6 +47,7 @@ import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
+import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.ui.components.QuickLogBottomSheet
@@ -80,8 +81,8 @@ fun ClimbingApp(
     cragsOverride: List<CragRegion>? = null,
 ) {
     val context = LocalContext.current
-    val crags = remember(cragsOverride) {
-        cragsOverride ?: SampleData.loadCragRegions(context)
+    var crags by remember(cragsOverride) {
+        mutableStateOf(cragsOverride ?: SampleData.loadCragRegions(context))
     }
 
     var currentTab by remember { mutableStateOf(initialTab) }
@@ -98,6 +99,13 @@ fun ClimbingApp(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    val addCustomCrag: (CragRegion) -> Unit = { newCrag ->
+        crags = listOf(newCrag) + crags
+        scope.launch {
+            snackbarHostState.showSnackbar("Dodano lokalizację: ${newCrag.sector}")
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -222,12 +230,14 @@ fun ClimbingApp(
                 when (currentTab) {
                     AppTab.ROUTES -> RoutesLogScreen(
                         entries = entries,
+                        crags = crags,
                         ropeAnalytics = SampleData.ropeAnalytics,
                         boulderAnalytics = SampleData.boulderAnalytics,
                         onOpenProfile = { category ->
                             profileCategory = category
                             isProfileOpen = true
                         },
+                        onAddCustomCrag = addCustomCrag,
                         onUpdateEntry = { updated ->
                             entries = entries.map { if (it.id == updated.id) updated else it }
                             scope.launch {
@@ -247,7 +257,7 @@ fun ClimbingApp(
                         onUpdateProject = { updated ->
                             projects = projects.map { if (it.id == updated.id) updated else it }
                             scope.launch {
-                                snackbarHostState.showSnackbar("Zapisano zmiany w projekcie „${updated.name}” (${updated.routeCompletionPercent}%)")
+                                snackbarHostState.showSnackbar("Zapisano: ${updated.name} (${updated.segmentsProgressLabel} · ${updated.routeCompletionPercent}%)")
                             }
                         },
                         onMarkCompleted = { completedProject ->
@@ -265,11 +275,11 @@ fun ClimbingApp(
                                 sector = completedProject.sector,
                                 attempts = completedProject.attempts.coerceAtLeast(1),
                                 dateLabel = "Dzisiaj",
-                                gpsTagged = completedProject.discipline != pl.ur.wspinaczka.data.Discipline.INDOOR,
+                                gpsTagged = completedProject.discipline != Discipline.INDOOR,
                                 formation = completedProject.discipline.label,
-                                lengthOrMoves = completedProject.totalSegmentsLabel,
+                                lengthOrMoves = completedProject.segmentUnit.formatCount(completedProject.totalSegments),
                                 conditions = completedProject.gearAndConditionsNote,
-                                perceivedFeel = "Zrealizowany projekt (100% drogi)",
+                                perceivedFeel = "Zrealizowany projekt (100%)",
                                 betaNotes = "Crux: ${completedProject.cruxNote}\n${completedProject.betaNotes}",
                             )
                             entries = listOf(newEntry) + entries
@@ -280,7 +290,7 @@ fun ClimbingApp(
                     )
                     AppTab.SKILLS -> SkillsScreen(
                         skills = skills,
-                        preferredScale = preferredScaleForSkills(preferredSkillScale),
+                        preferredScale = preferredSkillScale,
                         onSelectPreferredScale = { preferredSkillScale = it },
                         safetyTopics = SampleData.safetyTopics,
                         disclaimerAccepted = disclaimerAccepted,
@@ -300,6 +310,7 @@ fun ClimbingApp(
     if (showQuickLogSheet) {
         QuickLogBottomSheet(
             crags = crags,
+            onAddCustomCrag = addCustomCrag,
             onDismiss = { showQuickLogSheet = false },
             onSave = { newEntry ->
                 entries = listOf(newEntry) + entries
@@ -315,16 +326,15 @@ fun ClimbingApp(
     if (showAddProjectSheet) {
         AddProjectBottomSheet(
             crags = crags,
+            onAddCustomCrag = addCustomCrag,
             onDismiss = { showAddProjectSheet = false },
             onAddProject = { newProject ->
                 projects = listOf(newProject) + projects
                 showAddProjectSheet = false
                 scope.launch {
-                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name} (${newProject.routeCompletionPercent}%)")
+                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name} (${newProject.segmentsProgressLabel})")
                 }
             },
         )
     }
 }
-
-private fun preferredScaleForSkills(scale: GradeScale): GradeScale = scale

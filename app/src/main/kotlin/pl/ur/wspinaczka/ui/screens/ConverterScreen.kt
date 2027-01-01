@@ -1,5 +1,6 @@
 package pl.ur.wspinaczka.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,19 +18,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,10 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import pl.ur.wspinaczka.data.ConversionResult
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ScaleConverter
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConverterScreen(
     initialScale: GradeScale = GradeScale.FRENCH,
@@ -51,6 +64,7 @@ fun ConverterScreen(
 ) {
     var sourceScale by remember { mutableStateOf(initialScale) }
     var selectedGrade by remember { mutableStateOf(initialGrade) }
+    var showScaleDetailsSheet by remember { mutableStateOf(false) }
 
     val grades = remember(sourceScale) { ScaleConverter.gradesFor(sourceScale) }
     val presets = remember(sourceScale) { ScaleConverter.quickPresetsFor(sourceScale) }
@@ -69,7 +83,7 @@ fun ConverterScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Karta wyboru skali źródłowej i wyceny (pełne spektrum aż do 9c / 9c+ / 10a)
+        // Karta wyboru skali źródłowej i wyceny (bez wypisywania liczby stopni)
         item {
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -96,7 +110,7 @@ fun ConverterScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "Skala wejściowa (${grades.size} stopni)",
+                                text = "Skala wejściowa",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -105,7 +119,7 @@ fun ConverterScreen(
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
-                                text = "${grades.first()} – ${grades.last()}",
+                                text = "Na żywo",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -149,9 +163,10 @@ fun ConverterScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                                 )
                                 Text(
-                                    text = sourceScale.description,
+                                    text = conversion.tierTitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
                             }
                             Text(
@@ -162,7 +177,7 @@ fun ConverterScreen(
                         }
                     }
 
-                    // Szybkie skoki po całym spektrum (np. od 4b przez 7a aż do 9c i 10a)
+                    // Szybkie skoki po skali
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -180,7 +195,7 @@ fun ConverterScreen(
                         }
                     }
 
-                    // Suwak do płynnego przeliczania pełnej skali
+                    // Suwak do płynnego przeliczania
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Slider(
                             value = currentIndex.toFloat(),
@@ -199,12 +214,12 @@ fun ConverterScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(grades.first(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Pełny zakres: przesuń lub wybierz stopień", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Przesuń lub wybierz wycenę", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(grades.last(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
-                    // Pełny pasek wszystkich wycen (podąża za wybraną wyceną)
+                    // Pasek wszystkich wycen
                     val gradeListState = rememberLazyListState(
                         initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0),
                     )
@@ -227,30 +242,91 @@ fun ConverterScreen(
             }
         }
 
-        // Nagłówek wyników przedziałowych
+        // Wyraźnie wyróżniona, klikalna karta informacji o skali i stopniu (tuż pod wyborem wyceny!)
         item {
-            Row(
+            Surface(
+                onClick = { showScaleDetailsSheet = true },
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+                tonalElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Odpowiadające przedziały",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                OutlinedButton(
-                    onClick = {
-                        sourceScale = GradeScale.FRENCH
-                        selectedGrade = "7a"
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Reset", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(6.dp)
+                                        .size(18.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "${sourceScale.label} · stopień $selectedGrade",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                                Text(
+                                    text = conversion.tierTitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = "Więcej informacji o skali",
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+
+                    Text(
+                        text = conversion.note,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+                    ) {
+                        Text(
+                            text = "Dotknij, aby poznać historię skali, wymagania stopnia $selectedGrade i znane drogi →",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
+        }
+
+        // Nagłówek wyników przedziałowych (bez zbędnego przycisku Reset)
+        item {
+            Text(
+                text = "Odpowiadające przedziały",
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
 
         // 3 karty wynikowe dla pozostałych skal
@@ -259,6 +335,7 @@ fun ConverterScreen(
             val rangeValue = conversion.rangesByScale[targetScale] ?: "—"
             val isKurtyka = targetScale == GradeScale.KURTYKA
             Surface(
+                onClick = { showScaleDetailsSheet = true },
                 shape = RoundedCornerShape(20.dp),
                 color = if (isKurtyka) {
                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f)
@@ -302,38 +379,235 @@ fun ConverterScreen(
                 }
             }
         }
+    }
 
-        // Notatka metodyczna o wybranym poziomie
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
+    if (showScaleDetailsSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showScaleDetailsSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            ScaleDetailsSheetContent(
+                conversion = conversion,
+                onDismiss = { showScaleDetailsSheet = false },
+            )
+        }
+    }
+}
+
+@Composable
+fun ScaleDetailsSheetContent(
+    conversion: ConversionResult,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scale = conversion.sourceScale
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${scale.label} · stopień ${conversion.selectedGrade}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = conversion.tierTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Zamknij")
+            }
+        }
+
+        // Charakterystyka wybranego stopnia i klasyczne drogi
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Info,
+                        imageVector = Icons.Outlined.EmojiEvents,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Co oznacza poziom ${conversion.selectedGrade}?",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = conversion.note,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Text(
+                    text = "Przykładowe drogi i punkty odniesienia:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = conversion.typicalRoutesBenchmark,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.FitnessCenter,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(18.dp),
+                    )
+                    Column {
                         Text(
-                            text = "Charakterystyka stopnia $selectedGrade (${sourceScale.shortLabel})",
+                            text = "Wymagania fizyczne i techniczne",
                             style = MaterialTheme.typography.labelLarge,
                         )
                         Text(
-                            text = conversion.note,
+                            text = conversion.physiologicalProfile,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
+        }
+
+        // Jak działa wybrana skala i pozostałe systemy
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Historia i budowa: ${scale.label}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = scale.originAndRules,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    text = scale.structureNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Dlaczego przeliczenia są przedziałowe + skrót wszystkich 4 systemów
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Dlaczego skale przeliczają się przedziałami?",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Skale z liną (Kurtyki, Francuska) oceniają sumę trudności całej 20–35 metrowej drogi wraz z wytrzymałością, podczas gdy skale boulderowe (Font, V-Scale) mierzą intensywność kilku maksymalnych przechwytów. Dodatkowo różne rejony stosują inną surowość wycen, dlatego np. 7a odpowiada przedziałowi VI.2+ – VI.3.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                GradeScale.entries.filter { it != scale }.forEach { other ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = other.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = conversion.rangesByScale[other] ?: "—",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Text(
+                                text = other.originAndRules,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = onDismiss,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Rozumiem")
         }
     }
 }

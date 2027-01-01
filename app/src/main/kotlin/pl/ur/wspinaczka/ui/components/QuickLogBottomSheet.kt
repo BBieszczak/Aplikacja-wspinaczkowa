@@ -16,11 +16,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -59,6 +62,7 @@ import pl.ur.wspinaczka.data.ScaleConverter
 @Composable
 fun QuickLogBottomSheet(
     crags: List<CragRegion>,
+    onAddCustomCrag: (CragRegion) -> Unit,
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
 ) {
@@ -71,6 +75,7 @@ fun QuickLogBottomSheet(
     ) {
         QuickLogSheetContent(
             crags = crags,
+            onAddCustomCrag = onAddCustomCrag,
             onDismiss = onDismiss,
             onSave = onSave,
         )
@@ -80,6 +85,7 @@ fun QuickLogBottomSheet(
 @Composable
 fun QuickLogSheetContent(
     crags: List<CragRegion>,
+    onAddCustomCrag: (CragRegion) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
     modifier: Modifier = Modifier,
@@ -93,10 +99,18 @@ fun QuickLogSheetContent(
     var formationAndLength by remember { mutableStateOf("") }
     var betaNotes by remember { mutableStateOf("") }
 
+    var showAddLocationDialog by remember { mutableStateOf(false) }
+    var showStyleGuideDialog by remember { mutableStateOf(false) }
+
     val matchingCrags = remember(selectedDiscipline, crags) {
         crags.filter { it.discipline == selectedDiscipline }.ifEmpty { crags }
     }
-    var selectedCrag by remember(matchingCrags) { mutableStateOf(matchingCrags.first()) }
+    var selectedCragId by remember(matchingCrags.firstOrNull()?.id) {
+        mutableStateOf(matchingCrags.first().id)
+    }
+    val selectedCrag = remember(matchingCrags, selectedCragId) {
+        matchingCrags.find { it.id == selectedCragId } ?: matchingCrags.first()
+    }
 
     val availableGrades = remember(selectedScale) {
         ScaleConverter.gradesFor(selectedScale)
@@ -154,7 +168,7 @@ fun QuickLogSheetContent(
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "Szybki wpis z lokalizacją GPS i notatkami",
+                        text = "Dowolny rejon lub ścianka · szybki zapis",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -200,23 +214,46 @@ fun QuickLogSheetContent(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        // Podpowiedź GPS z lokalnego JSON
+        // Lokalizacja + opcja dodania dowolnego rejonu/ścianki na świecie
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.LocationOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "Rejon / sektor (lokalna baza GPS)",
-                    style = MaterialTheme.typography.labelLarge,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Lokalizacja / rejon",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                AssistChip(
+                    onClick = { showAddLocationDialog = true },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.AddLocationAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "Dodaj lokalizację",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    },
                 )
             }
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -225,7 +262,7 @@ fun QuickLogSheetContent(
                     val isSelected = selectedCrag.id == crag.id
                     FilterChip(
                         selected = isSelected,
-                        onClick = { selectedCrag = crag },
+                        onClick = { selectedCragId = crag.id },
                         label = { Text(crag.sector, maxLines = 1) },
                         leadingIcon = if (isSelected) {
                             { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -235,8 +272,14 @@ fun QuickLogSheetContent(
                     )
                 }
             }
+
+            val locationDetails = if (selectedCrag.latitude != null && selectedCrag.longitude != null) {
+                "GPS: ${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E · ${selectedCrag.rockType}"
+            } else {
+                "${selectedCrag.region} · ${selectedCrag.rockType}"
+            }
             Text(
-                text = "GPS offline: ${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E · ${selectedCrag.rockType}",
+                text = locationDetails,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -293,58 +336,79 @@ fun QuickLogSheetContent(
             }
         }
 
-        // Styl przejścia + liczba prób
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Styl przejścia", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AscentStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = selectedStyle == style,
-                            onClick = {
-                                selectedStyle = style
-                                if (style == AscentStyle.OS || style == AscentStyle.FL) {
-                                    attempts = 1
-                                }
-                            },
-                            label = { Text(style.code, fontWeight = FontWeight.Bold) },
-                        )
-                    }
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        // Styl przejścia z przyjaznym opisem dla początkujących + liczba prób
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Próby", style = MaterialTheme.typography.labelLarge)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Text("Styl przejścia", style = MaterialTheme.typography.labelLarge)
+                    TextButton(
+                        onClick = { showStyleGuideDialog = true },
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Co to OS / FL / RP?", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Próby:", style = MaterialTheme.typography.labelMedium)
                     FilledTonalIconButton(
                         onClick = { if (attempts > 1) attempts -= 1 },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(30.dp),
                     ) {
-                        Icon(Icons.Outlined.Remove, contentDescription = "Mniej prób", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Remove, contentDescription = "Mniej prób", modifier = Modifier.size(16.dp))
                     }
                     Text(
                         text = attempts.toString(),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     FilledTonalIconButton(
                         onClick = { attempts += 1 },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(30.dp),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Więcej prób", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Add, contentDescription = "Więcej prób", modifier = Modifier.size(16.dp))
                     }
                 }
             }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                AscentStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = selectedStyle == style,
+                        onClick = {
+                            selectedStyle = style
+                            if (style == AscentStyle.OS || style == AscentStyle.FL) {
+                                attempts = 1
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = "${style.code} · ${style.beginnerHint}",
+                                fontWeight = if (selectedStyle == style) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                    )
+                }
+            }
+
+            Text(
+                text = "${selectedStyle.label}: ${selectedStyle.description}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         // Opcjonalne szczegóły przejścia
@@ -373,10 +437,10 @@ fun QuickLogSheetContent(
 
         Button(
             onClick = {
-                val coordsText = if (selectedDiscipline == Discipline.INDOOR) {
-                    "Obiekt halowy · ${selectedCrag.region}"
-                } else {
+                val coordsText = if (selectedCrag.latitude != null && selectedCrag.longitude != null) {
                     "${"%.4f".format(selectedCrag.latitude)}°N, ${"%.4f".format(selectedCrag.longitude)}°E"
+                } else {
+                    "${selectedCrag.region} · ${selectedCrag.rockType}"
                 }
                 val entry = ClimbEntry(
                     id = "quick_${System.currentTimeMillis()}",
@@ -391,7 +455,7 @@ fun QuickLogSheetContent(
                     sector = selectedCrag.sector,
                     attempts = attempts,
                     dateLabel = "Dzisiaj",
-                    gpsTagged = selectedDiscipline != Discipline.INDOOR,
+                    gpsTagged = selectedCrag.latitude != null && selectedDiscipline != Discipline.INDOOR,
                     formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
                     lengthOrMoves = formationAndLength.trim().ifEmpty {
                         if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga z liną"
@@ -412,5 +476,22 @@ fun QuickLogSheetContent(
             Spacer(Modifier.size(8.dp))
             Text("Zapisz przejście", style = MaterialTheme.typography.titleSmall)
         }
+    }
+
+    if (showAddLocationDialog) {
+        AddCustomLocationDialog(
+            initialDiscipline = selectedDiscipline,
+            onDismiss = { showAddLocationDialog = false },
+            onSaveLocation = { newCrag ->
+                onAddCustomCrag(newCrag)
+                selectedDiscipline = newCrag.discipline
+                selectedCragId = newCrag.id
+                showAddLocationDialog = false
+            },
+        )
+    }
+
+    if (showStyleGuideDialog) {
+        AscentStyleGuideDialog(onDismiss = { showStyleGuideDialog = false })
     }
 }

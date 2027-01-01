@@ -3,6 +3,7 @@ package pl.ur.wspinaczka.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -33,6 +36,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -45,6 +51,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,23 +76,34 @@ import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
 import pl.ur.wspinaczka.ui.components.AscentStyleBadge
+import pl.ur.wspinaczka.ui.components.AscentStyleGuideDialog
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
 import pl.ur.wspinaczka.ui.components.GradeSquareBadge
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
+enum class RouteSortOrder(val label: String) {
+    RECENT("Najnowsze"),
+    FEWEST_ATTEMPTS("1. próba"),
+    ALPHABETICAL("A–Z"),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutesLogScreen(
     entries: List<ClimbEntry>,
+    crags: List<CragRegion>,
     ropeAnalytics: CategoryAnalytics,
     boulderAnalytics: CategoryAnalytics,
     onOpenProfile: (ClimbingCategory) -> Unit,
+    onAddCustomCrag: (CragRegion) -> Unit = {},
     onUpdateEntry: (ClimbEntry) -> Unit = {},
     onDeleteEntry: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -91,14 +111,31 @@ fun RoutesLogScreen(
     var query by remember { mutableStateOf("") }
     var selectedDiscipline by remember { mutableStateOf<Discipline?>(null) }
     var selectedStyle by remember { mutableStateOf<AscentStyle?>(null) }
+    var selectedRegion by remember { mutableStateOf<String?>(null) }
+    var sortOrder by remember { mutableStateOf(RouteSortOrder.RECENT) }
+
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var showStyleGuideDialog by remember { mutableStateOf(false) }
+    var showAddLocationDialog by remember { mutableStateOf(false) }
     var selectedEntryId by remember { mutableStateOf<String?>(null) }
 
     val selectedEntry = remember(entries, selectedEntryId) {
         entries.find { it.id == selectedEntryId }
     }
 
-    val filteredEntries = remember(entries, query, selectedDiscipline, selectedStyle) {
-        entries.filter { entry ->
+    val allRegions = remember(entries, crags) {
+        (entries.map { it.region } + crags.map { it.region }).distinct()
+    }
+
+    val activeFilterCount = listOfNotNull(
+        selectedDiscipline,
+        selectedStyle,
+        selectedRegion,
+        sortOrder.takeIf { it != RouteSortOrder.RECENT },
+    ).size
+
+    val filteredEntries = remember(entries, query, selectedDiscipline, selectedStyle, selectedRegion, sortOrder) {
+        val base = entries.filter { entry ->
             val matchesQuery = query.isBlank() ||
                 entry.name.contains(query, ignoreCase = true) ||
                 entry.region.contains(query, ignoreCase = true) ||
@@ -106,7 +143,13 @@ fun RoutesLogScreen(
                 entry.gradeDisplay.contains(query, ignoreCase = true)
             val matchesDiscipline = selectedDiscipline == null || entry.discipline == selectedDiscipline
             val matchesStyle = selectedStyle == null || entry.style == selectedStyle
-            matchesQuery && matchesDiscipline && matchesStyle
+            val matchesRegion = selectedRegion == null || entry.region.equals(selectedRegion, ignoreCase = true)
+            matchesQuery && matchesDiscipline && matchesStyle && matchesRegion
+        }
+        when (sortOrder) {
+            RouteSortOrder.RECENT -> base
+            RouteSortOrder.FEWEST_ATTEMPTS -> base.sortedBy { it.attempts }
+            RouteSortOrder.ALPHABETICAL -> base.sortedBy { it.name.lowercase() }
         }
     }
 
@@ -115,7 +158,7 @@ fun RoutesLogScreen(
         contentPadding = PaddingValues(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Wyszukiwarka M3
+        // Wyszukiwarka M3 z działającym przyciskiem filtrowania po prawej stronie
         item {
             Surface(
                 shape = CircleShape,
@@ -126,14 +169,14 @@ fun RoutesLogScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 6.dp),
                 ) {
                     TextField(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = {
                             Text(
-                                "Szukaj drogi, rejonu lub wyceny...",
+                                "Szukaj drogi, regionu lub wyceny...",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -145,19 +188,14 @@ fun RoutesLogScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
+                        trailingIcon = if (query.isNotEmpty()) {
+                            {
                                 IconButton(onClick = { query = "" }) {
                                     Icon(Icons.Outlined.Close, contentDescription = "Wyczyść")
                                 }
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Tune,
-                                    contentDescription = "Filtry",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 8.dp),
-                                )
                             }
+                        } else {
+                            null
                         },
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
@@ -168,6 +206,31 @@ fun RoutesLogScreen(
                         ),
                         modifier = Modifier.weight(1f),
                     )
+
+                    // Działający przycisk zaawansowanego filtrowania i lokalizacji
+                    IconButton(onClick = { showFilterSheet = true }) {
+                        if (activeFilterCount > 0) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                        Text(activeFilterCount.toString())
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Filtry i regiony",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Filtry i regiony",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -198,13 +261,13 @@ fun RoutesLogScreen(
                     StyleRateCarouselCard(
                         ropeRate = ropeAnalytics.osFlashRatePercent,
                         boulderRate = boulderAnalytics.osFlashRatePercent,
-                        onClick = { onOpenProfile(ClimbingCategory.ROPE) },
+                        onClick = { showStyleGuideDialog = true },
                     )
                 }
             }
         }
 
-        // Filtry dyscyplin i stylów (OS/FL/RP)
+        // Szybkie filtry z przyjaznymi wyjaśnieniami stylów + dodawanie własnej lokalizacji + pomoc
         item {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -214,10 +277,12 @@ fun RoutesLogScreen(
                     .padding(horizontal = 16.dp),
             ) {
                 FilterChip(
-                    selected = selectedDiscipline == null && selectedStyle == null,
+                    selected = activeFilterCount == 0,
                     onClick = {
                         selectedDiscipline = null
                         selectedStyle = null
+                        selectedRegion = null
+                        sortOrder = RouteSortOrder.RECENT
                     },
                     label = { Text("Wszystkie") },
                 )
@@ -236,8 +301,50 @@ fun RoutesLogScreen(
                         onClick = {
                             selectedStyle = if (selectedStyle == style) null else style
                         },
-                        label = { Text(style.code, fontWeight = FontWeight.Bold) },
+                        label = { Text("${style.code} · ${style.beginnerHint}") },
                     )
+                }
+                AssistChip(
+                    onClick = { showStyleGuideDialog = true },
+                    leadingIcon = {
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Style OS/FL/RP?") },
+                )
+                AssistChip(
+                    onClick = { showAddLocationDialog = true },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Dodaj lokalizację") },
+                )
+            }
+        }
+
+        // Pasek informacyjny jeśli wybrano filtr regionu lub sortowanie
+        if (selectedRegion != null || sortOrder != RouteSortOrder.RECENT) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    selectedRegion?.let { reg ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { selectedRegion = null },
+                            label = { Text("Region: $reg ✕") },
+                        )
+                    }
+                    if (sortOrder != RouteSortOrder.RECENT) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { sortOrder = RouteSortOrder.RECENT },
+                            label = { Text("Sortowanie: ${sortOrder.label} ✕") },
+                        )
+                    }
                 }
             }
         }
@@ -251,13 +358,13 @@ fun RoutesLogScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Ostatnie przejścia",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Dotknij kafelka, aby zobaczyć pełne dane i notatki",
+                        text = "Dotknij kafelka po szczegóły lub ikony suwaków, aby filtrować regiony",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -287,7 +394,7 @@ fun RoutesLogScreen(
                         Text("Brak przejść dla wybranych filtrów", style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Zmień frazę wyszukiwania lub dodaj nowe przejście przyciskiem Quick-Log.",
+                            "Wyczyść filtry lub dodaj nowe przejście z dowolnego rejonu przez Quick-Log.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -299,13 +406,49 @@ fun RoutesLogScreen(
                 ClimbEntryCard(
                     entry = entry,
                     onClick = { selectedEntryId = entry.id },
+                    onStyleHelpClick = { showStyleGuideDialog = true },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         }
     }
 
-    // Arkusz pełnych szczegółów przejścia po kliknięciu w kafelek
+    // Arkusz filtrowania po kliknięciu ikony po prawej stronie wyszukiwarki
+    if (showFilterSheet) {
+        val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showFilterSheet = false },
+            sheetState = filterSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            RoutesFilterSheetContent(
+                selectedDiscipline = selectedDiscipline,
+                onSelectDiscipline = { selectedDiscipline = it },
+                selectedStyle = selectedStyle,
+                onSelectStyle = { selectedStyle = it },
+                regions = allRegions,
+                selectedRegion = selectedRegion,
+                onSelectRegion = { selectedRegion = it },
+                sortOrder = sortOrder,
+                onSelectSortOrder = { sortOrder = it },
+                onOpenAddLocation = {
+                    showFilterSheet = false
+                    showAddLocationDialog = true
+                },
+                onOpenStyleGuide = { showStyleGuideDialog = true },
+                onClearAll = {
+                    selectedDiscipline = null
+                    selectedStyle = null
+                    selectedRegion = null
+                    sortOrder = RouteSortOrder.RECENT
+                },
+                onApply = { showFilterSheet = false },
+            )
+        }
+    }
+
+    // Arkusz pełnych szczegółów przejścia
     selectedEntry?.let { entry ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -317,6 +460,7 @@ fun RoutesLogScreen(
             RouteDetailSheetContent(
                 entry = entry,
                 onDismiss = { selectedEntryId = null },
+                onOpenStyleGuide = { showStyleGuideDialog = true },
                 onSaveDetails = { updated ->
                     onUpdateEntry(updated)
                     selectedEntryId = null
@@ -328,12 +472,204 @@ fun RoutesLogScreen(
             )
         }
     }
+
+    if (showStyleGuideDialog) {
+        AscentStyleGuideDialog(onDismiss = { showStyleGuideDialog = false })
+    }
+
+    if (showAddLocationDialog) {
+        AddCustomLocationDialog(
+            onDismiss = { showAddLocationDialog = false },
+            onSaveLocation = { newCrag ->
+                onAddCustomCrag(newCrag)
+                showAddLocationDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+fun RoutesFilterSheetContent(
+    selectedDiscipline: Discipline?,
+    onSelectDiscipline: (Discipline?) -> Unit,
+    selectedStyle: AscentStyle?,
+    onSelectStyle: (AscentStyle?) -> Unit,
+    regions: List<String>,
+    selectedRegion: String?,
+    onSelectRegion: (String?) -> Unit,
+    sortOrder: RouteSortOrder,
+    onSelectSortOrder: (RouteSortOrder) -> Unit,
+    onOpenAddLocation: () -> Unit,
+    onOpenStyleGuide: () -> Unit,
+    onClearAll: () -> Unit,
+    onApply: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Filtry i lokalizacje",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            TextButton(onClick = onClearAll) {
+                Text("Wyczyść wszystko")
+            }
+        }
+
+        // Sortowanie
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Sortowanie listy", style = MaterialTheme.typography.labelLarge)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                RouteSortOrder.entries.forEachIndexed { idx, order ->
+                    SegmentedButton(
+                        selected = sortOrder == order,
+                        onClick = { onSelectSortOrder(order) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, RouteSortOrder.entries.size),
+                        label = { Text(order.label, style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
+
+        // Dyscyplina
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Dyscyplina", style = MaterialTheme.typography.labelLarge)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                FilterChip(
+                    selected = selectedDiscipline == null,
+                    onClick = { onSelectDiscipline(null) },
+                    label = { Text("Wszystkie") },
+                )
+                Discipline.entries.forEach { discipline ->
+                    FilterChip(
+                        selected = selectedDiscipline == discipline,
+                        onClick = {
+                            onSelectDiscipline(if (selectedDiscipline == discipline) null else discipline)
+                        },
+                        label = { Text(discipline.label) },
+                    )
+                }
+            }
+        }
+
+        // Styl przejścia z wyjaśnieniem
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Styl przejścia", style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = onOpenStyleGuide) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text("Wyjaśnienie stylów", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AscentStyle.entries.forEach { style ->
+                    val isSelected = selectedStyle == style
+                    Surface(
+                        onClick = { onSelectStyle(if (isSelected) null else style) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            AscentStyleBadge(style = style, showFriendlyLabel = false)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${style.label} — ${style.beginnerHint}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    text = style.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Regiony i dodawanie własnej lokalizacji
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Region / Kraj / Miasto", style = MaterialTheme.typography.labelLarge)
+                AssistChip(
+                    onClick = onOpenAddLocation,
+                    leadingIcon = {
+                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Dodaj własny region", style = MaterialTheme.typography.labelSmall) },
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                FilterChip(
+                    selected = selectedRegion == null,
+                    onClick = { onSelectRegion(null) },
+                    label = { Text("Cały świat / Wszystkie") },
+                )
+                regions.forEach { region ->
+                    FilterChip(
+                        selected = selectedRegion == region,
+                        onClick = { onSelectRegion(if (selectedRegion == region) null else region) },
+                        label = { Text(region) },
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick = onApply,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+        ) {
+            Text("Pokaż wyniki")
+        }
+    }
 }
 
 @Composable
 fun RouteDetailSheetContent(
     entry: ClimbEntry,
     onDismiss: () -> Unit,
+    onOpenStyleGuide: () -> Unit = {},
     onSaveDetails: (ClimbEntry) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -359,7 +695,6 @@ fun RouteDetailSheetContent(
             .padding(bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Nagłówek szczegółów drogi
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -388,15 +723,16 @@ fun RouteDetailSheetContent(
             }
         }
 
-        // Styl przejścia, próby i data
+        // Styl przejścia z pełnym polskim wyjaśnieniem dla nowego użytkownika
         Surface(
+            onClick = onOpenStyleGuide,
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -407,9 +743,9 @@ fun RouteDetailSheetContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AscentStyleBadge(style = entry.style)
+                        AscentStyleBadge(style = entry.style, showFriendlyLabel = false)
                         Text(
-                            text = entry.style.label,
+                            text = "${entry.style.label} (${entry.style.beginnerHint})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -518,7 +854,7 @@ fun RouteDetailSheetContent(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
                     icon = Icons.Outlined.Explore,
-                    label = "Współrzędne GPS / obiekt",
+                    label = "Lokalizacja / GPS i odczucie",
                     value = "${entry.coordinatesLabel} · Odczucie: $editedFeel",
                 )
             }
@@ -841,7 +1177,7 @@ private fun StyleRateCarouselCard(
             containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
         ),
         modifier = Modifier
-            .width(172.dp)
+            .width(184.dp)
             .height(148.dp),
     ) {
         Column(
@@ -850,11 +1186,23 @@ private fun StyleRateCarouselCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "OS / Flash",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "1. próba (OS/FL)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = "Wyjaśnienie stylów",
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -872,9 +1220,9 @@ private fun StyleRateCarouselCard(
                 }
             }
             Text(
-                text = "Statystyki rozdzielone",
+                text = "Dotknij po opis OS/FL/RP",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
             )
         }
     }
@@ -884,6 +1232,7 @@ private fun StyleRateCarouselCard(
 private fun ClimbEntryCard(
     entry: ClimbEntry,
     onClick: () -> Unit,
+    onStyleHelpClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
@@ -935,7 +1284,11 @@ private fun ClimbEntryCard(
                         maxLines = 1,
                     )
                     Spacer(Modifier.width(6.dp))
-                    AscentStyleBadge(style = entry.style)
+                    AscentStyleBadge(
+                        style = entry.style,
+                        showFriendlyLabel = true,
+                        onClick = onStyleHelpClick,
+                    )
                 }
 
                 GpsSectorLine(

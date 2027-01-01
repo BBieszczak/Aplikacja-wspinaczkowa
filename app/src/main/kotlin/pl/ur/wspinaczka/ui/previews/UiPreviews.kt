@@ -12,13 +12,17 @@ import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
+import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.ui.AppTab
 import pl.ur.wspinaczka.ui.ClimbingApp
 import pl.ur.wspinaczka.ui.components.QuickLogSheetContent
 import pl.ur.wspinaczka.ui.screens.ConverterScreen
 import pl.ur.wspinaczka.ui.screens.ProjectDetailSheetContent
 import pl.ur.wspinaczka.ui.screens.RouteDetailSheetContent
-import pl.ur.wspinaczka.ui.screens.SafetyDisclaimerDialog
+import pl.ur.wspinaczka.ui.screens.RouteSortOrder
+import pl.ur.wspinaczka.ui.screens.RoutesFilterSheetContent
+import pl.ur.wspinaczka.ui.screens.SafetyGuidesSheetContent
+import pl.ur.wspinaczka.ui.screens.ScaleDetailsSheetContent
 import pl.ur.wspinaczka.ui.screens.SkillDetailSheetContent
 import pl.ur.wspinaczka.ui.theme.WspinaczkaTheme
 
@@ -34,6 +38,35 @@ fun RoutesLogLightPreview() {
             initialTab = AppTab.ROUTES,
             cragsOverride = SampleData.fallbackCrags,
         )
+    }
+}
+
+@Preview(name = "Filtry i Regiony Dróg", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun RoutesFilterSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                RoutesFilterSheetContent(
+                    selectedDiscipline = null,
+                    onSelectDiscipline = {},
+                    selectedStyle = null,
+                    onSelectStyle = {},
+                    regions = SampleData.fallbackCrags.map { it.region }.distinct(),
+                    selectedRegion = null,
+                    onSelectRegion = {},
+                    sortOrder = RouteSortOrder.RECENT,
+                    onSelectSortOrder = {},
+                    onOpenAddLocation = {},
+                    onOpenStyleGuide = {},
+                    onClearAll = {},
+                    onApply = {},
+                )
+            }
+        }
     }
 }
 
@@ -57,20 +90,7 @@ fun RouteDetailSheetPreview() {
     }
 }
 
-@Preview(name = "Rejestr Dróg (Ciemny)", showSystemUi = true, device = PHONE_SPEC)
-@Composable
-fun RoutesLogDarkPreview() {
-    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
-        ClimbingApp(
-            isDarkTheme = true,
-            onToggleTheme = {},
-            initialTab = AppTab.ROUTES,
-            cragsOverride = SampleData.fallbackCrags,
-        )
-    }
-}
-
-@Preview(name = "Quick-Log Bottom Sheet", showBackground = true, device = PHONE_SPEC)
+@Preview(name = "Quick-Log + Dodaj Lokalizację", showBackground = true, device = PHONE_SPEC)
 @Composable
 fun QuickLogSheetPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -89,7 +109,7 @@ fun QuickLogSheetPreview() {
     }
 }
 
-@Preview(name = "Lista Projektów (% drogi)", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Lista Projektów (wpinki/ruchy)", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun ProjectsScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -102,7 +122,7 @@ fun ProjectsScreenPreview() {
     }
 }
 
-@Preview(name = "Szczegóły i Postęp Projektu", showBackground = true, device = PHONE_SPEC)
+@Preview(name = "Regulacja Wpinek i Ruchów", showBackground = true, device = PHONE_SPEC)
 @Composable
 fun ProjectDetailSheetPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -122,7 +142,7 @@ fun ProjectDetailSheetPreview() {
     }
 }
 
-@Preview(name = "Baza Umiejętności (Skala Francuska)", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Baza Umiejętności + Poradniki", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun SkillsScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -136,6 +156,42 @@ fun SkillsScreenPreview() {
     }
 }
 
+@Preview(name = "Poradnik Węzłów PZA/UIAA", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun SafetyKnotsGuidePreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                SafetyGuidesSheetContent(
+                    topic = SampleData.safetyTopics.first(),
+                    onDismiss = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Poradnik Asekuracji PZA/UIAA", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun SafetyBelayGuidePreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                SafetyGuidesSheetContent(
+                    topic = SampleData.safetyTopics[1],
+                    onDismiss = {},
+                )
+            }
+        }
+    }
+}
+
 @Preview(name = "Przewodnik Umiejętności", showBackground = true, device = PHONE_SPEC)
 @Composable
 fun SkillDetailSheetPreview() {
@@ -146,7 +202,7 @@ fun SkillDetailSheetPreview() {
         ) {
             Box(modifier = Modifier.padding(top = 24.dp)) {
                 SkillDetailSheetContent(
-                    skill = SampleData.initialSkills[7], // Aktywne haczenie pięty (Heel Hook)
+                    skill = SampleData.initialSkills[7],
                     preferredScale = GradeScale.FRENCH,
                     onToggleMastered = {},
                     onDismiss = {},
@@ -156,26 +212,7 @@ fun SkillDetailSheetPreview() {
     }
 }
 
-@Preview(name = "Zastrzeżenie PZA/UIAA", showSystemUi = true, device = PHONE_SPEC)
-@Composable
-fun SafetyDisclaimerDialogPreview() {
-    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ClimbingApp(
-                isDarkTheme = false,
-                onToggleTheme = {},
-                initialTab = AppTab.SKILLS,
-                cragsOverride = SampleData.fallbackCrags,
-            )
-            SafetyDisclaimerDialog(
-                onDismiss = {},
-                onAccept = {},
-            )
-        }
-    }
-}
-
-@Preview(name = "Konwerter Skali (do 9c / 10a)", showBackground = true, device = PHONE_SPEC)
+@Preview(name = "Konwerter Skali", showBackground = true, device = PHONE_SPEC)
 @Composable
 fun ConverterScreenPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -184,6 +221,24 @@ fun ConverterScreenPreview() {
                 initialScale = GradeScale.FRENCH,
                 initialGrade = "9c",
             )
+        }
+    }
+}
+
+@Preview(name = "Szczegóły Skali i Stopnia", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun ScaleDetailsSheetPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.padding(top = 24.dp)) {
+                ScaleDetailsSheetContent(
+                    conversion = ScaleConverter.convert(GradeScale.FRENCH, "7a"),
+                    onDismiss = {},
+                )
+            }
         }
     }
 }
@@ -197,20 +252,6 @@ fun ProfilePredictionRopePreview() {
             onToggleTheme = {},
             initialProfileOpen = true,
             initialProfileCategory = ClimbingCategory.ROPE,
-            cragsOverride = SampleData.fallbackCrags,
-        )
-    }
-}
-
-@Preview(name = "Profil i Predykcja (Bouldering)", showSystemUi = true, device = PHONE_SPEC)
-@Composable
-fun ProfilePredictionBoulderPreview() {
-    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
-        ClimbingApp(
-            isDarkTheme = true,
-            onToggleTheme = {},
-            initialProfileOpen = true,
-            initialProfileCategory = ClimbingCategory.BOULDER,
             cragsOverride = SampleData.fallbackCrags,
         )
     }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.EditNote
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
@@ -68,6 +71,8 @@ import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ProjectRoute
 import pl.ur.wspinaczka.data.ProjectUpdateLog
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.SegmentUnit
+import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
 import pl.ur.wspinaczka.ui.components.GradeSquareBadge
@@ -133,12 +138,12 @@ fun ProjectsScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Aktywne projekty: ${projects.size} · śr. $avgPercent% drogi",
+                            text = "Aktywne projekty: ${projects.size} · śr. $avgPercent%",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
-                            text = "Postęp mierzony realnym % przewspinanej drogi. Dotknij karty, aby edytować info i sprawdzić historię zmian.",
+                            text = "Procent wyliczany z liczby zrobionych wpinek lub ruchów. Reguluj je przyciskami -/+ lub w szczegółach.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
                         )
@@ -186,6 +191,28 @@ fun ProjectsScreen(
             items(filteredProjects, key = { it.id }) { project ->
                 ProjectCard(
                     project = project,
+                    onAdjustCompletedSegments = { newDone ->
+                        val clamped = newDone.coerceIn(0, project.totalSegments)
+                        if (clamped != project.completedSegments) {
+                            val quickLog = ProjectUpdateLog(
+                                id = "quick_seg_${System.currentTimeMillis()}",
+                                dateLabel = "Dzisiaj",
+                                previousCompletedSegments = project.completedSegments,
+                                newCompletedSegments = clamped,
+                                totalSegments = project.totalSegments,
+                                segmentUnit = project.segmentUnit,
+                                sessionAttempts = 0,
+                                note = "Szybka zmiana postępu na karcie: $clamped / ${project.segmentUnit.formatCount(project.totalSegments)}.",
+                            )
+                            onUpdateProject(
+                                project.copy(
+                                    completedSegments = clamped,
+                                    highPointLabel = "$clamped z ${project.segmentUnit.formatCount(project.totalSegments)}",
+                                    history = listOf(quickLog) + project.history,
+                                )
+                            )
+                        }
+                    },
                     onOpenDetails = { selectedProjectId = project.id },
                     onMarkCompleted = { onMarkCompleted(project) },
                 )
@@ -193,7 +220,7 @@ fun ProjectsScreen(
         }
     }
 
-    // Arkusz szczegółów projektu, edycji % drogi, dodatkowych informacji i historii zmian
+    // Arkusz szczegółów projektu, regulacji wpinek/ruchów, dodatkowych informacji i historii zmian
     selectedProject?.let { project ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -220,6 +247,7 @@ fun ProjectsScreen(
 @Composable
 private fun ProjectCard(
     project: ProjectRoute,
+    onAdjustCompletedSegments: (Int) -> Unit,
     onOpenDetails: () -> Unit,
     onMarkCompleted: () -> Unit,
 ) {
@@ -240,7 +268,7 @@ private fun ProjectCard(
         MaterialTheme.colorScheme.onPrimaryContainer
     }
 
-    val lastDelta = project.history.firstOrNull()?.let { it.newPercent - it.previousPercent }
+    val percent = project.routeCompletionPercent
 
     Surface(
         onClick = onOpenDetails,
@@ -276,6 +304,7 @@ private fun ProjectCard(
                             text = project.name,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
@@ -292,7 +321,7 @@ private fun ProjectCard(
                     ) {
                         DisciplinePill(discipline = project.discipline)
                         Text(
-                            text = "${project.totalSegmentsLabel} · ${project.attempts} ${projectAttemptsWord(project.attempts)}",
+                            text = "${project.segmentUnit.formatCount(project.totalSegments)} · ${project.attempts} ${projectAttemptsWord(project.attempts)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -301,73 +330,83 @@ private fun ProjectCard(
                 }
             }
 
-            // Pasek postępu oparty na realnym % przewspinanej drogi (nie na wstawkach!)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Zrobione odcinki drogi: ${project.highPointLabel}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (lastDelta != null && lastDelta != 0) {
-                            val sign = if (lastDelta > 0) "+" else ""
-                            Text(
-                                text = "($sign$lastDelta%)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                        Text(
-                            text = "${project.routeCompletionPercent}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                        )
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { (project.routeCompletionPercent / 100f).coerceIn(0f, 1f) },
-                    color = accentColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(9.dp)
-                        .clip(RoundedCornerShape(5.dp)),
-                )
-            }
-
+            // Bezpośrednia regulacja zrobionych wpinek / ruchów + automatycznie wyliczony %
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = "Crux: ${project.cruxNote}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                    )
-                    Text(
-                        text = "Historia zmian: ${project.history.size} sesji · dotknij, aby dodać info lub zmienić %",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Zrobione: ${project.segmentsProgressLabel} ($percent%)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                            )
+                            Text(
+                                text = project.highPointLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = { onAdjustCompletedSegments(project.completedSegments - 1) },
+                                enabled = project.completedSegments > 0,
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(16.dp))
+                            }
+                            FilledTonalIconButton(
+                                onClick = { onAdjustCompletedSegments(project.completedSegments + 1) },
+                                enabled = project.completedSegments < project.totalSegments,
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (percent / 100f).coerceIn(0f, 1f) },
+                        color = accentColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(9.dp)
+                            .clip(RoundedCornerShape(5.dp)),
                     )
                 }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Crux: ${project.cruxNote}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Historia zmian: ${project.history.size} ${historyEntriesWord(project.history.size)} · dotknij po edycję wpinek/ruchów i bety",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Row(
@@ -381,7 +420,7 @@ private fun ProjectCard(
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(5.dp))
-                    Text("Postęp % i info")
+                    Text("Wpinki / Info")
                 }
                 Button(
                     onClick = onMarkCompleted,
@@ -408,12 +447,18 @@ fun ProjectDetailSheetContent(
     onMarkCompleted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sections = listOf("Sesja i %", "Dodatkowe info", "Historia (${project.history.size})")
+    val sections = listOf("Wpinki / Ruchy", "Dodatkowe info", "Historia (${project.history.size})")
     var activeSection by remember { mutableIntStateOf(0) }
 
-    // Pola aktualizacji postępu (% zrobionej drogi niezależnie od wstawek)
-    var newPercent by remember(project.id, project.routeCompletionPercent) {
-        mutableIntStateOf(project.routeCompletionPercent)
+    // Regulowane przez użytkownika wpinki lub ruchy -> automatycznie obliczają %
+    var editedUnit by remember(project.id, project.segmentUnit) {
+        mutableStateOf(project.segmentUnit)
+    }
+    var editedTotalSegments by remember(project.id, project.totalSegments) {
+        mutableIntStateOf(project.totalSegments.coerceAtLeast(1))
+    }
+    var editedCompletedSegments by remember(project.id, project.completedSegments) {
+        mutableIntStateOf(project.completedSegments.coerceIn(0, project.totalSegments.coerceAtLeast(1)))
     }
     var newHighPoint by remember(project.id, project.highPointLabel) {
         mutableStateOf(project.highPointLabel)
@@ -421,10 +466,13 @@ fun ProjectDetailSheetContent(
     var sessionAttempts by remember(project.id) { mutableIntStateOf(1) }
     var sessionNote by remember(project.id) { mutableStateOf("") }
 
-    // Pola dodatkowych informacji o projekcie
-    var editedSegments by remember(project.id, project.totalSegmentsLabel) {
-        mutableStateOf(project.totalSegmentsLabel)
+    val calculatedPercent = remember(editedCompletedSegments, editedTotalSegments) {
+        ((editedCompletedSegments.toFloat() / editedTotalSegments.coerceAtLeast(1)) * 100f)
+            .roundToInt()
+            .coerceIn(0, 100)
     }
+
+    // Pola dodatkowych informacji o projekcie
     var editedCrux by remember(project.id, project.cruxNote) {
         mutableStateOf(project.cruxNote)
     }
@@ -466,7 +514,7 @@ fun ProjectDetailSheetContent(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${project.sector} · ${project.routeCompletionPercent}% drogi (${project.attempts} ${projectAttemptsWord(project.attempts)})",
+                    text = "${project.segmentsProgressLabel} (${project.routeCompletionPercent}%) · ${project.attempts} ${projectAttemptsWord(project.attempts)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -489,7 +537,7 @@ fun ProjectDetailSheetContent(
         }
 
         when (activeSection) {
-            // 0: Aktualizacja % zrobionej drogi i zapis nowej sesji
+            // 0: Regulacja liczby wpinek / ruchów -> automatyczny % drogi
             0 -> {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -500,73 +548,167 @@ fun ProjectDetailSheetContent(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        // Wybór jednostki: Wpinki vs Ruchy
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
-                                Text(
-                                    text = "Ile % drogi masz przewspinane?",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = "Wstawki nie zmieniają automatycznie % postępu",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Text(
+                                text = "Jednostka podziału drogi",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
                             ) {
                                 Text(
-                                    text = "$newPercent%",
-                                    style = MaterialTheme.typography.titleLarge,
+                                    text = "$editedCompletedSegments/$editedTotalSegments = $calculatedPercent%",
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 )
                             }
                         }
 
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            SegmentUnit.entries.forEachIndexed { idx, unit ->
+                                SegmentedButton(
+                                    selected = editedUnit == unit,
+                                    onClick = { editedUnit = unit },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, SegmentUnit.entries.size),
+                                    label = {
+                                        Text(
+                                            if (unit == SegmentUnit.BOLTS) "Wpinki / przeloty" else "Ruchy / przechwyty"
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        // Łączna liczba wpinek / ruchów na całym projekcie (regulowana przez użytkownika)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Łącznie ${editedUnit.genitiveLabel} na drodze",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Ustaw całkowitą liczbę dla tego projektu",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        if (editedTotalSegments > 1) {
+                                            editedTotalSegments -= 1
+                                            if (editedCompletedSegments > editedTotalSegments) {
+                                                editedCompletedSegments = editedTotalSegments
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(18.dp))
+                                }
+                                Text(
+                                    text = editedTotalSegments.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                FilledTonalIconButton(
+                                    onClick = { editedTotalSegments += 1 },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        // Ile wpinek / ruchów użytkownik zrobił (suwak + przyciski -/+)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Zrobione ${editedUnit.plural2to4}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Automatycznie wylicza $calculatedPercent% postępu",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        if (editedCompletedSegments > 0) editedCompletedSegments -= 1
+                                    },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(18.dp))
+                                }
+                                Text(
+                                    text = editedCompletedSegments.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        if (editedCompletedSegments < editedTotalSegments) editedCompletedSegments += 1
+                                    },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
                         Slider(
-                            value = newPercent.toFloat(),
-                            onValueChange = { newPercent = (it / 5f).roundToInt() * 5 },
-                            valueRange = 0f..100f,
-                            steps = 19,
+                            value = editedCompletedSegments.toFloat(),
+                            onValueChange = {
+                                editedCompletedSegments = it.roundToInt().coerceIn(0, editedTotalSegments)
+                            },
+                            valueRange = 0f..editedTotalSegments.toFloat(),
+                            steps = (editedTotalSegments - 1).coerceAtLeast(0),
                             colors = SliderDefaults.colors(
                                 thumbColor = MaterialTheme.colorScheme.primary,
                                 activeTrackColor = MaterialTheme.colorScheme.primary,
                             ),
                         )
 
-                        // Szybkie progi procentowe
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        ) {
-                            listOf(25, 50, 65, 75, 85, 95, 100).forEach { pct ->
-                                FilterChip(
-                                    selected = newPercent == pct,
-                                    onClick = { newPercent = pct },
-                                    label = { Text("$pct%") },
-                                )
-                            }
-                        }
-
                         OutlinedTextField(
                             value = newHighPoint,
                             onValueChange = { newHighPoint = it },
-                            label = { Text("Osiągnięty odcinek / high-point") },
-                            placeholder = { Text("np. 8 z 10 wpinek · połączony dół z cruksem") },
+                            label = { Text("Opis najwyższego punktu (opcjonalnie)") },
+                            placeholder = { Text("np. Połączony dół do 8. wpinki przed strzałem") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
 
-                        // Liczba prób na danej sesji (informacyjna)
+                        // Liczba prób na danej sesji (informacyjna, nie zmienia %)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -575,7 +717,7 @@ fun ProjectDetailSheetContent(
                             Column {
                                 Text("Wstawki na tej sesji", style = MaterialTheme.typography.labelLarge)
                                 Text(
-                                    text = "Doliczane wyłącznie do licznika prób",
+                                    text = "Tylko statystyka prób (nie wpływa na %)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -586,20 +728,20 @@ fun ProjectDetailSheetContent(
                             ) {
                                 FilledTonalIconButton(
                                     onClick = { if (sessionAttempts > 0) sessionAttempts -= 1 },
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(16.dp))
                                 }
                                 Text(
                                     text = sessionAttempts.toString(),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 FilledTonalIconButton(
                                     onClick = { sessionAttempts += 1 },
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -607,8 +749,8 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = sessionNote,
                             onValueChange = { sessionNote = it },
-                            label = { Text("Notatka z sesji (co zmieniono / wypracowano)") },
-                            placeholder = { Text("np. Nowa sekwencja stóp przed 7. wpinką dała +10% drogi") },
+                            label = { Text("Notatka z sesji") },
+                            placeholder = { Text("np. Zrobione 8/10 wpinek po zmianie ustawienia stóp") },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -616,28 +758,34 @@ fun ProjectDetailSheetContent(
 
                         Button(
                             onClick = {
-                                if (newPercent >= 100) {
+                                if (editedCompletedSegments >= editedTotalSegments) {
                                     onMarkCompleted()
                                 } else {
                                     val logEntry = ProjectUpdateLog(
                                         id = "log_${System.currentTimeMillis()}",
                                         dateLabel = "Dzisiaj",
-                                        previousPercent = project.routeCompletionPercent,
-                                        newPercent = newPercent,
+                                        previousCompletedSegments = project.completedSegments.coerceAtMost(editedTotalSegments),
+                                        newCompletedSegments = editedCompletedSegments,
+                                        totalSegments = editedTotalSegments,
+                                        segmentUnit = editedUnit,
                                         sessionAttempts = sessionAttempts,
                                         note = sessionNote.trim().ifEmpty {
-                                            "Aktualizacja postępu drogi: ${project.routeCompletionPercent}% → $newPercent% (${newHighPoint.trim()})"
+                                            "Postęp: $editedCompletedSegments / ${editedUnit.formatCount(editedTotalSegments)} ($calculatedPercent%)."
                                         },
                                     )
                                     val updated = project.copy(
-                                        routeCompletionPercent = newPercent,
-                                        highPointLabel = newHighPoint.trim().ifEmpty { project.highPointLabel },
+                                        segmentUnit = editedUnit,
+                                        totalSegments = editedTotalSegments,
+                                        completedSegments = editedCompletedSegments,
+                                        highPointLabel = newHighPoint.trim().ifEmpty {
+                                            "$editedCompletedSegments z ${editedUnit.formatCount(editedTotalSegments)}"
+                                        },
                                         attempts = project.attempts + sessionAttempts,
                                         history = listOf(logEntry) + project.history,
                                     )
                                     onSaveProject(updated)
                                     sessionNote = ""
-                                    activeSection = 2 // pokaż dopisaną zmianę w historii
+                                    activeSection = 2
                                 }
                             },
                             shape = RoundedCornerShape(14.dp),
@@ -645,13 +793,19 @@ fun ProjectDetailSheetContent(
                         ) {
                             Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (newPercent >= 100) "100% — Oznacz projekt jako zaliczony!" else "Zapisz sesję i aktualizuj % drogi")
+                            Text(
+                                if (editedCompletedSegments >= editedTotalSegments) {
+                                    "$editedTotalSegments/$editedTotalSegments (100%) — Oznacz jako zaliczone!"
+                                } else {
+                                    "Zapisz postęp ($editedCompletedSegments/$editedTotalSegments · $calculatedPercent%)"
+                                }
+                            )
                         }
                     }
                 }
             }
 
-            // 1: Dodatkowe informacje o projekcie (beta, crux, sprzęt i warunki)
+            // 1: Dodatkowe informacje o projekcie
             1 -> {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -677,15 +831,6 @@ fun ProjectDetailSheetContent(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
-
-                        OutlinedTextField(
-                            value = editedSegments,
-                            onValueChange = { editedSegments = it },
-                            label = { Text("Długość / wpinki / ruchy") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
 
                         OutlinedTextField(
                             value = editedCrux,
@@ -719,14 +864,15 @@ fun ProjectDetailSheetContent(
                                 val infoLog = ProjectUpdateLog(
                                     id = "info_${System.currentTimeMillis()}",
                                     dateLabel = "Dzisiaj",
-                                    previousPercent = project.routeCompletionPercent,
-                                    newPercent = project.routeCompletionPercent,
+                                    previousCompletedSegments = project.completedSegments,
+                                    newCompletedSegments = project.completedSegments,
+                                    totalSegments = project.totalSegments,
+                                    segmentUnit = project.segmentUnit,
                                     sessionAttempts = 0,
                                     note = "Zaktualizowano dodatkowe informacje (betę, crux lub sprzęt).",
                                 )
                                 onSaveProject(
                                     project.copy(
-                                        totalSegmentsLabel = editedSegments.trim().ifEmpty { project.totalSegmentsLabel },
                                         cruxNote = editedCrux.trim().ifEmpty { project.cruxNote },
                                         betaNotes = editedBeta.trim().ifEmpty { project.betaNotes },
                                         gearAndConditionsNote = editedGear.trim().ifEmpty { project.gearAndConditionsNote },
@@ -746,7 +892,7 @@ fun ProjectDetailSheetContent(
                 }
             }
 
-            // 2: Historia zmian i sesji na projekcie
+            // 2: Historia zmian wpinek/ruchów i sesji
             2 -> {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -767,27 +913,27 @@ fun ProjectDetailSheetContent(
                                 tint = MaterialTheme.colorScheme.secondary,
                             )
                             Text(
-                                text = "Historia zmian i postępu % drogi",
+                                text = "Historia zmian wpinek / ruchów",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
 
                         project.history.forEachIndexed { index, log ->
-                            val delta = log.newPercent - log.previousPercent
-                            val deltaLabel = when {
-                                delta > 0 -> "${log.previousPercent}% → ${log.newPercent}% (+$delta%)"
-                                delta < 0 -> "${log.previousPercent}% → ${log.newPercent}% ($delta%)"
-                                else -> "${log.newPercent}% (bez zmiany %)"
+                            val deltaSeg = log.newCompletedSegments - log.previousCompletedSegments
+                            val badgeLabel = if (deltaSeg != 0) {
+                                "${log.previousCompletedSegments}/${log.totalSegments} → ${log.newCompletedSegments}/${log.totalSegments} (${log.newPercent}%)"
+                            } else {
+                                "${log.newCompletedSegments}/${log.totalSegments} (${log.newPercent}%)"
                             }
                             val badgeColor = when {
-                                delta > 0 -> MaterialTheme.colorScheme.secondaryContainer
-                                delta < 0 -> MaterialTheme.colorScheme.errorContainer
+                                deltaSeg > 0 -> MaterialTheme.colorScheme.secondaryContainer
+                                deltaSeg < 0 -> MaterialTheme.colorScheme.errorContainer
                                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
                             }
                             val badgeTextColor = when {
-                                delta > 0 -> MaterialTheme.colorScheme.onSecondaryContainer
-                                delta < 0 -> MaterialTheme.colorScheme.onErrorContainer
+                                deltaSeg > 0 -> MaterialTheme.colorScheme.onSecondaryContainer
+                                deltaSeg < 0 -> MaterialTheme.colorScheme.onErrorContainer
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
 
@@ -801,7 +947,7 @@ fun ProjectDetailSheetContent(
                                         text = if (log.sessionAttempts > 0) {
                                             "${log.dateLabel} · +${log.sessionAttempts} ${projectAttemptsWord(log.sessionAttempts)}"
                                         } else {
-                                            "${log.dateLabel} · Edycja notatek"
+                                            "${log.dateLabel} · Aktualizacja"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -811,7 +957,7 @@ fun ProjectDetailSheetContent(
                                         color = badgeColor,
                                     ) {
                                         Text(
-                                            text = deltaLabel,
+                                            text = badgeLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = badgeTextColor,
@@ -843,10 +989,13 @@ fun ProjectDetailSheetContent(
 @Composable
 fun AddProjectBottomSheet(
     crags: List<CragRegion>,
+    onAddCustomCrag: (CragRegion) -> Unit,
     onDismiss: () -> Unit,
     onAddProject: (ProjectRoute) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showAddLocationDialog by remember { mutableStateOf(false) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -857,8 +1006,9 @@ fun AddProjectBottomSheet(
         var name by remember { mutableStateOf("") }
         var selectedScale by remember { mutableStateOf(GradeScale.KURTYKA) }
         var selectedGrade by remember { mutableStateOf("VI.4") }
-        var initialPercent by remember { mutableIntStateOf(25) }
-        var segments by remember { mutableStateOf("") }
+        var segmentUnit by remember { mutableStateOf(SegmentUnit.BOLTS) }
+        var totalSegments by remember { mutableIntStateOf(10) }
+        var completedSegments by remember { mutableIntStateOf(3) }
         var highPoint by remember { mutableStateOf("") }
         var crux by remember { mutableStateOf("") }
         var betaAndGear by remember { mutableStateOf("") }
@@ -866,7 +1016,13 @@ fun AddProjectBottomSheet(
         val matchingCrags = remember(selectedDiscipline, crags) {
             crags.filter { it.discipline == selectedDiscipline }.ifEmpty { crags }
         }
-        var selectedCrag by remember(matchingCrags) { mutableStateOf(matchingCrags.first()) }
+        var selectedCragId by remember(matchingCrags.firstOrNull()?.id) {
+            mutableStateOf(matchingCrags.first().id)
+        }
+        val selectedCrag = remember(matchingCrags, selectedCragId) {
+            matchingCrags.find { it.id == selectedCragId } ?: matchingCrags.first()
+        }
+
         val grades = remember(selectedScale) { ScaleConverter.gradesFor(selectedScale) }
         val category = if (selectedDiscipline == Discipline.BOULDERING) ClimbingCategory.BOULDER else ClimbingCategory.ROPE
         val secondaryScale = when (selectedScale) {
@@ -878,6 +1034,7 @@ fun AddProjectBottomSheet(
         val converted = remember(selectedScale, selectedGrade) {
             ScaleConverter.convert(selectedScale, selectedGrade)
         }
+        val initialPercent = ((completedSegments.toFloat() / totalSegments.coerceAtLeast(1)) * 100f).roundToInt()
 
         Column(
             modifier = Modifier
@@ -905,9 +1062,15 @@ fun AddProjectBottomSheet(
                             if (discipline == Discipline.BOULDERING) {
                                 selectedScale = GradeScale.FONT
                                 selectedGrade = "7A"
+                                segmentUnit = SegmentUnit.MOVES
+                                totalSegments = 8
+                                completedSegments = 2
                             } else {
                                 selectedScale = GradeScale.KURTYKA
                                 selectedGrade = "VI.4"
+                                segmentUnit = SegmentUnit.BOLTS
+                                totalSegments = 10
+                                completedSegments = 3
                             }
                         },
                         shape = SegmentedButtonDefaults.itemShape(index = idx, count = Discipline.entries.size),
@@ -926,6 +1089,22 @@ fun AddProjectBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // Lokalizacja + własny region
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Lokalizacja", style = MaterialTheme.typography.labelLarge)
+                AssistChip(
+                    onClick = { showAddLocationDialog = true },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Dodaj lokalizację", style = MaterialTheme.typography.labelSmall) },
+                )
+            }
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -933,7 +1112,7 @@ fun AddProjectBottomSheet(
                 matchingCrags.forEach { crag ->
                     FilterChip(
                         selected = selectedCrag.id == crag.id,
-                        onClick = { selectedCrag = crag },
+                        onClick = { selectedCragId = crag.id },
                         label = { Text(crag.sector) },
                     )
                 }
@@ -969,38 +1148,85 @@ fun AddProjectBottomSheet(
                 }
             }
 
-            // Początkowy % zrobionej drogi
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Początkowy postęp (% zrobionej drogi)", style = MaterialTheme.typography.labelLarge)
-                    Text("$initialPercent%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
-                Slider(
-                    value = initialPercent.toFloat(),
-                    onValueChange = { initialPercent = (it / 5f).roundToInt() * 5 },
-                    valueRange = 0f..95f,
-                    steps = 18,
-                )
-            }
-
-            OutlinedTextField(
-                value = segments,
-                onValueChange = { segments = it },
-                label = { Text("Długość / liczba wpinek lub ruchów") },
-                placeholder = { Text("np. 22 m · 9 wpinek") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+            // Wpinki lub ruchy -> automatyczny % projektu
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentUnit.entries.forEachIndexed { idx, unit ->
+                            SegmentedButton(
+                                selected = segmentUnit == unit,
+                                onClick = { segmentUnit = unit },
+                                shape = SegmentedButtonDefaults.itemShape(idx, SegmentUnit.entries.size),
+                                label = { Text(if (unit == SegmentUnit.BOLTS) "Wpinki" else "Ruchy") },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Łącznie ${segmentUnit.genitiveLabel}:", style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    if (totalSegments > 1) {
+                                        totalSegments -= 1
+                                        if (completedSegments >= totalSegments) {
+                                            completedSegments = (totalSegments - 1).coerceAtLeast(0)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Outlined.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                            Text(totalSegments.toString(), fontWeight = FontWeight.Bold)
+                            FilledTonalIconButton(
+                                onClick = { totalSegments += 1 },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Zrobione dotychczas:", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = "$completedSegments / $totalSegments ($initialPercent%)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = completedSegments.toFloat(),
+                        onValueChange = { completedSegments = it.roundToInt().coerceIn(0, (totalSegments - 1).coerceAtLeast(0)) },
+                        valueRange = 0f..(totalSegments - 1).coerceAtLeast(1).toFloat(),
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = highPoint,
                 onValueChange = { highPoint = it },
-                label = { Text("Aktualny high-point / zrobione odcinki") },
-                placeholder = { Text("np. Do 4. wpinki czysto, rozpoznana góra") },
+                label = { Text("Opis high-pointu (opcjonalnie)") },
+                placeholder = { Text("np. Czysto do półki przed cruksem") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -1027,7 +1253,9 @@ fun AddProjectBottomSheet(
             Button(
                 onClick = {
                     val cleanName = name.trim().ifEmpty { "Nowy projekt (${selectedCrag.sector.substringBefore(" ·")})" }
-                    val cleanHighPoint = highPoint.trim().ifEmpty { "$initialPercent% przewspinanej drogi" }
+                    val cleanHighPoint = highPoint.trim().ifEmpty {
+                        "$completedSegments z ${segmentUnit.formatCount(totalSegments)}"
+                    }
                     val newProj = ProjectRoute(
                         id = "proj_${System.currentTimeMillis()}",
                         name = cleanName,
@@ -1038,23 +1266,24 @@ fun AddProjectBottomSheet(
                         discipline = selectedDiscipline,
                         region = selectedCrag.region,
                         sector = selectedCrag.sector,
-                        attempts = if (initialPercent > 0) 1 else 0,
-                        routeCompletionPercent = initialPercent,
+                        attempts = if (completedSegments > 0) 1 else 0,
+                        segmentUnit = segmentUnit,
+                        totalSegments = totalSegments,
+                        completedSegments = completedSegments,
                         highPointLabel = cleanHighPoint,
-                        totalSegmentsLabel = segments.trim().ifEmpty {
-                            if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga skałkowa"
-                        },
                         cruxNote = crux.trim().ifEmpty { "Do dokładnego rozczytania na kolejnej sesji" },
-                        betaNotes = betaAndGear.trim().ifEmpty { "Brak spisanej bety — uzupełnij w szczegółach projektu po patentowaniu." },
+                        betaNotes = betaAndGear.trim().ifEmpty { "Brak spisanej bety — uzupełnij w szczegółach projektu." },
                         gearAndConditionsNote = "Rejon: ${selectedCrag.sector} (${selectedCrag.rockType})",
                         history = listOf(
                             ProjectUpdateLog(
                                 id = "init_${System.currentTimeMillis()}",
                                 dateLabel = "Dzisiaj",
-                                previousPercent = 0,
-                                newPercent = initialPercent,
-                                sessionAttempts = if (initialPercent > 0) 1 else 0,
-                                note = "Utworzono projekt · początkowy stan: $cleanHighPoint.",
+                                previousCompletedSegments = 0,
+                                newCompletedSegments = completedSegments,
+                                totalSegments = totalSegments,
+                                segmentUnit = segmentUnit,
+                                sessionAttempts = if (completedSegments > 0) 1 else 0,
+                                note = "Utworzono projekt · stan początkowy: $completedSegments / ${segmentUnit.formatCount(totalSegments)} ($initialPercent%).",
                             )
                         ),
                     )
@@ -1069,10 +1298,26 @@ fun AddProjectBottomSheet(
             }
         }
     }
+
+    if (showAddLocationDialog) {
+        AddCustomLocationDialog(
+            onDismiss = { showAddLocationDialog = false },
+            onSaveLocation = { newCrag ->
+                onAddCustomCrag(newCrag)
+                showAddLocationDialog = false
+            },
+        )
+    }
 }
 
 private fun projectAttemptsWord(count: Int): String = when {
     count == 1 -> "wstawka"
     count % 10 in 2..4 && count % 100 !in 12..14 -> "wstawki"
     else -> "wstawek"
+}
+
+private fun historyEntriesWord(count: Int): String = when {
+    count == 1 -> "wpis"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "wpisy"
+    else -> "wpisów"
 }

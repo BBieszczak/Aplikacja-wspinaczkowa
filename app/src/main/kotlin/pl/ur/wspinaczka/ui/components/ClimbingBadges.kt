@@ -6,20 +6,37 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.SportsGymnastics
 import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.AscentStyle
+import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.TrendPoint
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
@@ -41,6 +59,8 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 @Composable
 fun AscentStyleBadge(
     style: AscentStyle,
+    showFriendlyLabel: Boolean = true,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
@@ -49,19 +69,273 @@ fun AscentStyleBadge(
         AscentStyle.FL -> semantic.styleFlashContainer to semantic.onStyleFlashContainer
         AscentStyle.RP -> semantic.styleRpContainer to semantic.onStyleRpContainer
     }
-    Surface(
-        color = bg,
-        contentColor = fg,
-        shape = RoundedCornerShape(8.dp),
-        modifier = modifier,
-    ) {
-        Text(
-            text = style.code,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+    val text = if (showFriendlyLabel) {
+        val shortExplanation = when (style) {
+            AscentStyle.OS -> "1. próba (OS)"
+            AscentStyle.FL -> "Z podpowiedzią (FL)"
+            AscentStyle.RP -> "Wypracowane (RP)"
+        }
+        shortExplanation
+    } else {
+        style.code
     }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            color = bg,
+            contentColor = fg,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    } else {
+        Surface(
+            color = bg,
+            contentColor = fg,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun AscentStyleGuideDialog(
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(26.dp),
+                )
+            }
+        },
+        title = {
+            Text(
+                text = "Style przejść: OS, FL i RP",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Wspinacze zapisują nie tylko wycenę drogi, ale też sposób, w jaki udało się ją pokonać bez odpadnięcia:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AscentStyle.entries.forEach { style ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                AscentStyleBadge(style = style, showFriendlyLabel = false)
+                                Text(
+                                    text = "${style.label} — ${style.beginnerHint}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                text = style.description,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                text = "Przykład: ${style.detailedExample}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Wszystko jasne")
+            }
+        },
+    )
+}
+
+@Composable
+fun AddCustomLocationDialog(
+    initialDiscipline: Discipline = Discipline.ROPE_OUTDOOR,
+    onDismiss: () -> Unit,
+    onSaveLocation: (CragRegion) -> Unit,
+) {
+    var discipline by remember { mutableStateOf(initialDiscipline) }
+    var regionOrCountry by remember { mutableStateOf("") }
+    var sectorOrGym by remember { mutableStateOf("") }
+    var rockOrSurface by remember {
+        mutableStateOf(if (initialDiscipline == Discipline.INDOOR) "Panel" else "Wapień")
+    }
+    var coordsInput by remember { mutableStateOf("") }
+
+    val canSave = regionOrCountry.isNotBlank() && sectorOrGym.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AddLocationAlt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(26.dp),
+                )
+            }
+        },
+        title = {
+            Text(
+                text = "Dodaj własną lokalizację",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Dodaj dowolny rejon skalny, górski lub ściankę z Polski albo ze świata.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    Discipline.entries.forEachIndexed { idx, item ->
+                        SegmentedButton(
+                            selected = discipline == item,
+                            onClick = {
+                                discipline = item
+                                if (item == Discipline.INDOOR && rockOrSurface == "Wapień") {
+                                    rockOrSurface = "Panel"
+                                } else if (item != Discipline.INDOOR && rockOrSurface == "Panel") {
+                                    rockOrSurface = "Wapień"
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(idx, Discipline.entries.size),
+                            label = { Text(item.shortLabel, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = regionOrCountry,
+                    onValueChange = { regionOrCountry = it },
+                    label = { Text("Region / Kraj / Miasto *") },
+                    placeholder = { Text("np. Frankenjura (Niemcy), Arco, Gdańsk") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = sectorOrGym,
+                    onValueChange = { sectorOrGym = it },
+                    label = { Text(if (discipline == Discipline.INDOOR) "Nazwa ścianki *" else "Sektor / Skała *") },
+                    placeholder = { Text(if (discipline == Discipline.INDOOR) "np. Elewator Gdańsk" else "np. Waldkopf, Massone") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = rockOrSurface,
+                    onValueChange = { rockOrSurface = it },
+                    label = { Text("Typ skały lub obiektu") },
+                    placeholder = { Text("np. Wapień, Granit, Piaskowiec, Panel") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (discipline != Discipline.INDOOR) {
+                    OutlinedTextField(
+                        value = coordsInput,
+                        onValueChange = { coordsInput = it },
+                        label = { Text("Współrzędne GPS (opcjonalnie)") },
+                        placeholder = { Text("np. 45.9177, 10.8867") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = canSave,
+                onClick = {
+                    val parts = coordsInput.split(",", ";", " ").mapNotNull { it.trim().toDoubleOrNull() }
+                    val lat = parts.getOrNull(0)
+                    val lon = parts.getOrNull(1)
+                    val cleanRegion = regionOrCountry.trim()
+                    val cleanSector = sectorOrGym.trim()
+                    val newCrag = CragRegion(
+                        id = "custom_${System.currentTimeMillis()}",
+                        region = cleanRegion,
+                        sector = "$cleanSector · $cleanRegion",
+                        discipline = discipline,
+                        latitude = lat,
+                        longitude = lon,
+                        rockType = rockOrSurface.trim().ifEmpty {
+                            if (discipline == Discipline.INDOOR) "Panel" else "Skała"
+                        },
+                        isCustom = true,
+                    )
+                    onSaveLocation(newCrag)
+                },
+            ) {
+                Text("Dodaj lokalizację")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        },
+    )
 }
 
 @Composable
@@ -182,7 +456,6 @@ fun TrendLineCanvas(
         fun xFor(index: Int): Float = paddingStart + chartWidth * (index.toFloat() / (points.size - 1))
         fun yFor(value: Float): Float = paddingTop + chartHeight * (1f - (value - minVal) / valueRange)
 
-        // Poziome linie siatki
         val gridSteps = 3
         for (i in 0..gridSteps) {
             val y = paddingTop + chartHeight * (i.toFloat() / gridSteps)
@@ -197,7 +470,6 @@ fun TrendLineCanvas(
 
         val lastActualIndex = points.indexOfLast { !it.isPrediction }.coerceAtLeast(0)
 
-        // Strefa niepewności prognozy (nieliniowy model)
         if (showUncertaintyBand && lastActualIndex < points.lastIndex) {
             val bandPath = Path().apply {
                 moveTo(xFor(lastActualIndex), yFor(points[lastActualIndex].value))
@@ -215,7 +487,6 @@ fun TrendLineCanvas(
             )
         }
 
-        // Wypełnienie pod linią historii
         if (lastActualIndex >= 1) {
             val fillPath = Path().apply {
                 moveTo(xFor(0), paddingTop + chartHeight)
@@ -235,7 +506,6 @@ fun TrendLineCanvas(
             )
         }
 
-        // Krzywa historyczna
         val actualPath = Path().apply {
             moveTo(xFor(0), yFor(points[0].value))
             for (i in 1..lastActualIndex) {
@@ -248,7 +518,6 @@ fun TrendLineCanvas(
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
-        // Linia przerywana prognozy
         if (lastActualIndex < points.lastIndex) {
             val predPath = Path().apply {
                 moveTo(xFor(lastActualIndex), yFor(points[lastActualIndex].value))
@@ -268,7 +537,6 @@ fun TrendLineCanvas(
             )
         }
 
-        // Punkty pomiarowe i prognozowane
         points.forEachIndexed { index, point ->
             val center = Offset(xFor(index), yFor(point.value))
             val color = if (point.isPrediction) predictionColor else actualColor

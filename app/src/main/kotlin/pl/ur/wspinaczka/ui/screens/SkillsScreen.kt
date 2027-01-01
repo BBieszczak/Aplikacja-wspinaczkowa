@@ -22,12 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Construction
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -49,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -186,9 +189,47 @@ fun SkillsScreen(
             }
         }
 
+        // Poradniki do Węzłów i Asekuracji wyeksponowane od razu na górze (z ochroną disclaimerem PZA/UIAA)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Poradniki: Węzły i Asekuracja",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                SafetyWarningBanner(
+                    accepted = disclaimerAccepted,
+                    onReviewClick = { pendingTopic = safetyTopics.firstOrNull() },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    safetyTopics.forEach { topic ->
+                        SafetyTopicCard(
+                            topic = topic,
+                            locked = !disclaimerAccepted,
+                            onClick = {
+                                if (disclaimerAccepted) {
+                                    openedTopic = topic
+                                } else {
+                                    pendingTopic = topic
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
         // Filtry poziomów w wybranej przez użytkownika skali
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Umiejętności techniczne wg wyceny",
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -207,7 +248,6 @@ fun SkillsScreen(
                     }
                 }
 
-                // Filtry kategorii technicznych
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -237,47 +277,9 @@ fun SkillsScreen(
                 onToggleMastered = { onToggleSkill(skill.id) },
             )
         }
-
-        // Sekcja ze szkicu: Węzły i Asekuracja + obowiązkowy disclaimer PZA/UIAA
-        item {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Węzły i Asekuracja",
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-
-        item {
-            SafetyWarningBanner(
-                accepted = disclaimerAccepted,
-                onReviewClick = { pendingTopic = safetyTopics.firstOrNull() },
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                safetyTopics.forEach { topic ->
-                    SafetyTopicCard(
-                        topic = topic,
-                        locked = !disclaimerAccepted,
-                        onClick = {
-                            if (disclaimerAccepted) {
-                                openedTopic = topic
-                            } else {
-                                pendingTopic = topic
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
     }
 
-    // Rozbudowany przewodnik po umiejętności po kliknięciu w kafelek
+    // Rozbudowany przewodnik po umiejętności technicznej
     selectedSkill?.let { skill ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -307,12 +309,20 @@ fun SkillsScreen(
         )
     }
 
-    // Podgląd wybranego tematu bezpieczeństwa po akceptacji disclaimera
+    // Rozbudowany arkusz poradników Węzłów lub Asekuracji po akceptacji disclaimera
     openedTopic?.let { topic ->
-        SafetyTopicDetailsDialog(
-            topic = topic,
-            onDismiss = { openedTopic = null },
-        )
+        val safetySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { openedTopic = null },
+            sheetState = safetySheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            SafetyGuidesSheetContent(
+                topic = topic,
+                onDismiss = { openedTopic = null },
+            )
+        }
     }
 }
 
@@ -441,7 +451,6 @@ fun SkillDetailSheetContent(
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Nagłówek przewodnika
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -484,7 +493,6 @@ fun SkillDetailSheetContent(
             }
         }
 
-        // Przedział trudności we wszystkich 4 skalach (z podświetleniem preferowanej)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -544,7 +552,6 @@ fun SkillDetailSheetContent(
             }
         }
 
-        // Biomechanika i zasada działania
         SkillSectionCard(title = "Biomechanika i mechanika ruchu") {
             Text(
                 text = skill.biomechanicsDetail,
@@ -559,7 +566,6 @@ fun SkillDetailSheetContent(
             )
         }
 
-        // Wykonanie krok po kroku
         SkillSectionCard(title = "Jak wykonać krok po kroku") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 skill.stepByStepExecution.forEachIndexed { idx, step ->
@@ -589,7 +595,6 @@ fun SkillDetailSheetContent(
             }
         }
 
-        // Najczęstsze błędy
         SkillSectionCard(title = "Najczęstsze błędy do unikania") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 skill.commonMistakes.forEach { mistake ->
@@ -615,7 +620,6 @@ fun SkillDetailSheetContent(
             }
         }
 
-        // Ćwiczenia praktyczne i kryterium opanowania
         SkillSectionCard(title = "Ćwiczenia treningowe (drille)") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 skill.trainingDrills.forEach { drill ->
@@ -680,6 +684,234 @@ fun SkillDetailSheetContent(
 }
 
 @Composable
+fun SafetyGuidesSheetContent(
+    topic: SafetyTopic,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var selectedGuideIndex by remember(topic.id) { mutableIntStateOf(0) }
+    val activeGuide = topic.guides.getOrElse(selectedGuideIndex) { topic.guides.first() }
+    val semantic = WspinaczkaThemeTokens.semantic
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = topic.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = topic.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Zamknij")
+            }
+        }
+
+        // Przypomnienie PZA / UIAA
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = semantic.warningContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = semantic.onWarningContainer,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "${topic.referenceStandard} · nie zastępuje kursu z instruktorem.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = semantic.onWarningContainer,
+                )
+            }
+        }
+
+        // Wybór konkretnego poradnika w danym dziale (np. 4 węzły lub 4 procedury asekuracji)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            topic.guides.forEachIndexed { idx, guide ->
+                FilterChip(
+                    selected = selectedGuideIndex == idx,
+                    onClick = { selectedGuideIndex = idx },
+                    label = { Text(guide.title.substringBefore(" (")) },
+                )
+            }
+        }
+
+        // Treść wybranego poradnika
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = activeGuide.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = activeGuide.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Construction,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(16.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Wymagany sprzęt",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = activeGuide.equipmentNeeded,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Instrukcja krok po kroku
+                Text(
+                    text = "Instrukcja krok po kroku",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    activeGuide.steps.forEachIndexed { idx, step ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                            Text(
+                                text = step,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Lista kontrolna po zawiązaniu / przed startem
+                Text(
+                    text = "Lista kontrolna (sprawdź zawsze!)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    activeGuide.verificationChecklist.forEach { checkItem ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.TaskAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(16.dp),
+                            )
+                            Text(
+                                text = checkItem,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Ostrzeżenia krytyczne
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Krytyczne błędy i zagrożenia",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        activeGuide.criticalWarnings.forEach { warning ->
+                            Text(
+                                text = "• $warning",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SkillSectionCard(
     title: String,
     content: @Composable () -> Unit,
@@ -717,7 +949,7 @@ private fun SafetyWarningBanner(
             .clickable(onClick = onReviewClick),
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -729,12 +961,12 @@ private fun SafetyWarningBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (accepted) "Zastrzeżenie PZA/UIAA zaakceptowane" else "Wymagane potwierdzenie bezpieczeństwa",
+                    text = if (accepted) "Poradniki odblokowane (PZA/UIAA)" else "Odblokuj poradniki Węzłów i Asekuracji",
                     style = MaterialTheme.typography.labelLarge,
                     color = if (accepted) MaterialTheme.colorScheme.onTertiaryContainer else semantic.onWarningContainer,
                 )
                 Text(
-                    text = "Materiały mają wyłącznie charakter poglądowy i nie zastępują kursu pod okiem instruktora PZA.",
+                    text = "Materiały poglądowe — nie zastępują praktycznego kursu pod okiem instruktora PZA.",
                     style = MaterialTheme.typography.bodySmall,
                     color = (if (accepted) MaterialTheme.colorScheme.onTertiaryContainer else semantic.onWarningContainer).copy(alpha = 0.88f),
                 )
@@ -751,14 +983,15 @@ private fun SafetyTopicCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 1.dp,
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -767,12 +1000,12 @@ private fun SafetyTopicCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Icon(
                         imageVector = if (locked) Icons.Outlined.Lock else Icons.Outlined.HealthAndSafety,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier
                             .padding(6.dp)
                             .size(18.dp),
@@ -786,12 +1019,12 @@ private fun SafetyTopicCard(
                 )
             }
             Text(
-                text = topic.group,
+                text = "Poradnik: ${topic.group}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = if (locked) "Dotknij, aby przeczytać zastrzeżenie PZA/UIAA." else "Wytyczne poglądowe PZA / UIAA",
+                text = "${topic.guides.size} instrukcje krok po kroku + listy kontrolne",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -839,7 +1072,7 @@ fun SafetyDisclaimerDialog(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
-                        text = "• Treści w aplikacji mają wyłącznie charakter poglądowy.\n• Nie zastępują szkolenia pod okiem instruktora PZA.\n• Materiały opieramy o wytyczne PZA / UIAA.",
+                        text = "• Poradniki w aplikacji mają wyłącznie charakter poglądowy.\n• Nie zastępują praktycznego szkolenia pod okiem instruktora PZA.\n• Materiały opracowano na podstawie wytycznych PZA / UIAA.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(10.dp),
                     )
@@ -848,46 +1081,12 @@ fun SafetyDisclaimerDialog(
         },
         confirmButton = {
             Button(onClick = onAccept) {
-                Text("Rozumiem i akceptuję")
+                Text("Rozumiem i otwieram poradnik")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Anuluj")
-            }
-        },
-    )
-}
-
-@Composable
-private fun SafetyTopicDetailsDialog(
-    topic: SafetyTopic,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(topic.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(topic.summary, style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider()
-                topic.keyRules.forEach { rule ->
-                    Text(
-                        text = "• $rule",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = topic.referenceStandard,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Zamknij")
             }
         },
     )
