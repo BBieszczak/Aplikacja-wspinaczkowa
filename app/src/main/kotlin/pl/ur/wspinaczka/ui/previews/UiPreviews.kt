@@ -28,7 +28,7 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaTheme
 
 private const val PHONE_SPEC = "spec:width=412dp,height=915dp,dpi=420"
 
-@Preview(name = "Rejestr Dróg · La Sportiva Light", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Rejestr Dróg · Apple Light", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun RoutesLogLightPreview() {
     WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
@@ -41,7 +41,7 @@ fun RoutesLogLightPreview() {
     }
 }
 
-@Preview(name = "Rejestr Dróg · Vibram Dark", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Rejestr Dróg · Apple Dark", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun RoutesLogDarkPreview() {
     WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
@@ -270,7 +270,7 @@ fun ProfilePredictionRopePreview() {
     }
 }
 
-@Preview(name = "Profil i Predykcja · Vibram Dark", showSystemUi = true, device = PHONE_SPEC)
+@Preview(name = "Profil i Predykcja · Apple Dark", showSystemUi = true, device = PHONE_SPEC)
 @Composable
 fun ProfilePredictionDarkPreview() {
     WspinaczkaTheme(darkTheme = true, dynamicColor = false) {

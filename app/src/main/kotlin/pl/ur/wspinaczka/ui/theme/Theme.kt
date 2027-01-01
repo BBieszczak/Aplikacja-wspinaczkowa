@@ -29,58 +29,59 @@ data class SemanticColors(
     val onStyleRpContainer: Color,
     val ropeAccent: Color,
     val boulderAccent: Color,
-    val sportivaYellow: Color,
-    val onSportivaYellow: Color,
-    val sportivaRed: Color,
     val dockContainer: Color,
     val dockBorder: Color,
+    val onDockActive: Color,
     val onDockMuted: Color,
+    val hairline: Color,
 )
 
 private val LightSemanticColors = SemanticColors(
     warningContainer = WarningContainerLight,
     onWarningContainer = OnWarningContainerLight,
-    styleOsContainer = Color(0xFFFFD400),
-    onStyleOsContainer = Color(0xFF141100),
-    styleFlashContainer = TertiaryContainerLight,
-    onStyleFlashContainer = OnTertiaryContainerLight,
-    styleRpContainer = PrimaryContainerLight,
-    onStyleRpContainer = OnPrimaryContainerLight,
-    ropeAccent = PrimaryLight,
-    boulderAccent = Color(0xFFB88700),
-    sportivaYellow = SportivaYellow,
-    onSportivaYellow = OnSportivaYellow,
-    sportivaRed = SportivaRed,
-    dockContainer = VibramDockSurface,
-    dockBorder = VibramDockBorder,
-    onDockMuted = OnVibramDockMuted,
+    // Spokojne, stonowane odcienie pigułek stylów przejść (zamiast krzykliwych neonów)
+    styleOsContainer = Color(0xFFE6F4EA),
+    onStyleOsContainer = Color(0xFF1A5E31),
+    styleFlashContainer = PrimaryContainerLight,
+    onStyleFlashContainer = OnPrimaryContainerLight,
+    styleRpContainer = Color(0xFFF0F0F3),
+    onStyleRpContainer = Color(0xFF3A3A3C),
+    ropeAccent = AppleActionBlue,
+    boulderAccent = Color(0xFF8C5A00),
+    // Frosted parchment floating bottom bar
+    dockContainer = AppleParchment.copy(alpha = 0.94f),
+    dockBorder = AppleHairlineLight,
+    onDockActive = AppleActionBlue,
+    onDockMuted = AppleInkMuted48,
+    hairline = AppleHairlineLight,
 )
 
 private val DarkSemanticColors = SemanticColors(
     warningContainer = WarningContainerDark,
     onWarningContainer = OnWarningContainerDark,
-    styleOsContainer = PrimaryContainerDark,
-    onStyleOsContainer = OnPrimaryContainerDark,
-    styleFlashContainer = TertiaryContainerDark,
-    onStyleFlashContainer = OnTertiaryContainerDark,
-    styleRpContainer = SecondaryContainerDark,
-    onStyleRpContainer = OnSecondaryContainerDark,
-    ropeAccent = PrimaryDark,
-    boulderAccent = SecondaryDark,
-    sportivaYellow = SportivaYellow,
-    onSportivaYellow = OnSportivaYellow,
-    sportivaRed = SecondaryDark,
-    dockContainer = Color(0xFF181C24),
-    dockBorder = Color(0xFF343C4A),
-    onDockMuted = OnVibramDockMuted,
+    styleOsContainer = Color(0xFF142E1E),
+    onStyleOsContainer = Color(0xFF6AD991),
+    styleFlashContainer = PrimaryContainerDark,
+    onStyleFlashContainer = OnPrimaryContainerDark,
+    styleRpContainer = Color(0xFF323236),
+    onStyleRpContainer = Color(0xFFE5E5EA),
+    ropeAccent = AppleSkyLinkBlue,
+    boulderAccent = Color(0xFFFFB340),
+    // Near-black translucent floating bottom bar
+    dockContainer = AppleTile1.copy(alpha = 0.94f),
+    dockBorder = AppleHairlineDark,
+    onDockActive = AppleSkyLinkBlue,
+    onDockMuted = Color(0xFFA1A1A6),
+    hairline = AppleHairlineDark,
 )
 
-private val SportivaShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp),
+// Apple border radius scale: xs=5dp, sm=8dp, md=11dp, lg=18dp, pill/full=9999dp
+private val AppleShapes = Shapes(
+    extraSmall = RoundedCornerShape(5.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(11.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 val LocalSemanticColors = staticCompositionLocalOf { LightSemanticColors }
@@ -183,7 +184,7 @@ fun WspinaczkaTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            shapes = SportivaShapes,
+            shapes = AppleShapes,
             content = content,
         )
     }

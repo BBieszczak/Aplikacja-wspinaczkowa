@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -86,28 +86,28 @@ fun AscentStyleBadge(
             onClick = onClick,
             color = bg,
             contentColor = fg,
-            shape = RoundedCornerShape(9.dp),
+            shape = CircleShape,
             modifier = modifier,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             )
         }
     } else {
         Surface(
             color = bg,
             contentColor = fg,
-            shape = RoundedCornerShape(9.dp),
+            shape = CircleShape,
             modifier = modifier,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             )
         }
     }
@@ -398,8 +398,7 @@ fun GpsSectorLine(
 }
 
 /**
- * Charakterystyczny kafelek wyceny z asymetrycznym profilem M3 Expressive
- * i dwukolorowym paskiem P3 (La Sportiva Yellow + Red) na dolnej krawędzi.
+ * Czysty, symetryczny kafelek wyceny zgodny z Apple DESIGN.md (rounded.lg / hairline border).
  */
 @Composable
 fun GradeSquareBadge(
@@ -410,61 +409,33 @@ fun GradeSquareBadge(
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
-    val badgeShape = RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 9.dp,
-        bottomEnd = 18.dp,
-        bottomStart = 9.dp,
-    )
+    val badgeShape = RoundedCornerShape(14.dp)
 
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(width = 64.dp, height = 60.dp)
+            .size(width = 62.dp, height = 58.dp)
             .clip(badgeShape)
             .background(containerColor)
-            .border(1.dp, contentColor.copy(alpha = 0.14f), badgeShape),
+            .border(1.dp, semantic.hairline, badgeShape),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.Center)
-                .padding(bottom = 3.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 text = grade,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
             )
             Text(
                 text = secondaryGrade,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.82f),
+                color = contentColor.copy(alpha = 0.72f),
                 maxLines = 1,
-            )
-        }
-
-        // Akcentowy pasek P3 na dolnym rancie badge'a
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(3.5.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(0.62f)
-                    .fillMaxHeight()
-                    .background(semantic.sportivaYellow),
-            )
-            Box(
-                modifier = Modifier
-                    .weight(0.38f)
-                    .fillMaxHeight()
-                    .background(semantic.sportivaRed),
             )
         }
     }
@@ -540,11 +511,7 @@ fun TrendLineCanvas(
             }
             drawPath(
                 path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(actualColor.copy(alpha = 0.30f), actualColor.copy(alpha = 0.02f)),
-                    startY = paddingTop,
-                    endY = paddingTop + chartHeight,
-                ),
+                color = actualColor.copy(alpha = 0.08f),
             )
         }
 
@@ -557,7 +524,7 @@ fun TrendLineCanvas(
         drawPath(
             path = actualPath,
             color = actualColor,
-            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
         if (lastActualIndex < points.lastIndex) {
@@ -571,10 +538,10 @@ fun TrendLineCanvas(
                 path = predPath,
                 color = predictionColor,
                 style = Stroke(
-                    width = 3.2.dp.toPx(),
+                    width = 2.6.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)),
                 ),
             )
         }

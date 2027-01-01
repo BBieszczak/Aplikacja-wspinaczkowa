@@ -115,7 +115,7 @@ fun ProjectsScreen(
         // Karta podsumowania celów
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -276,7 +276,7 @@ private fun ProjectCard(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

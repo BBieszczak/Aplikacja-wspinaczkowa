@@ -111,9 +111,9 @@ fun SkillsScreen(
         // Karta postępu + wybór preferowanej skali przez użytkownika
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                tonalElevation = 1.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -337,7 +337,7 @@ private fun SkillCard(
         onClick = onOpenDetails,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -986,7 +986,7 @@ private fun SafetyTopicCard(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = modifier,
     ) {
         Column(

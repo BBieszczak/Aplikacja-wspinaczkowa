@@ -2,103 +2,118 @@ package pl.ur.wspinaczka.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Stylistyka inspirowana butami wspinaczkowymi La Sportiva (Solution / Skwama / Theory):
-// La Sportiva Yellow (#FFD100) + Racing Red (#D31E17) + Vibram XS Grip2 Black (#101216) + Chalk White (#F3F3F0)
+// System inspirowany wytycznymi Apple DESIGN.md (awesome-design-md/apple)
+// z subtelnym akcentem alpejskim:
+// Action Blue (#0066CC) / Sky Link Blue (#2997FF), Parchment (#F5F5F7), Pure White (#FFFFFF),
+// Near-Black Ink (#1D1D1F) oraz neutralne kafelki dark mode (#272729 / #2A2A2C / #252527).
 
-val SportivaYellow = Color(0xFFFFD100)
-val OnSportivaYellow = Color(0xFF141100)
-val SportivaRed = Color(0xFFD31E17)
-val VibramBlack = Color(0xFF101216)
-val VibramDockSurface = Color(0xFF161920)
-val VibramDockBorder = Color(0xFF2C323E)
-val OnVibramDockMuted = Color(0xFFA7AFBD)
+val AppleActionBlue = Color(0xFF0066CC)
+val AppleFocusBlue = Color(0xFF0071E3)
+val AppleSkyLinkBlue = Color(0xFF2997FF)
 
-// Light Colors — Magnezjowa biel + Czerwień La Sportiva + Żółte akcenty P3 + Czerń Vibram
-val PrimaryLight = Color(0xFFD31E17)
+val AppleInk = Color(0xFF1D1D1F)
+val AppleInkMuted80 = Color(0xFF333333)
+val AppleInkMuted48 = Color(0xFF6E6E73)
+val AppleHairlineLight = Color(0xFFE0E0E0)
+val AppleDividerSoftLight = Color(0xFFF0F0F0)
+val AppleParchment = Color(0xFFF5F5F7)
+val ApplePearl = Color(0xFFFAFAFC)
+val AppleChipTranslucent = Color(0xFFD2D2D7)
+
+val AppleSurfaceBlack = Color(0xFF000000)
+val AppleTile1 = Color(0xFF272729)
+val AppleTile2 = Color(0xFF2A2A2C)
+val AppleTile3 = Color(0xFF252527)
+val AppleHairlineDark = Color(0xFF38383A)
+val AppleBodyMutedDark = Color(0xFFCCCCCC)
+
+// Light Colors — Pure White cards na tle Parchment (#F5F5F7) + pojedynczy Action Blue (#0066CC)
+val PrimaryLight = AppleActionBlue
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFFFDAD5)
-val OnPrimaryContainerLight = Color(0xFF3E0401)
+val PrimaryContainerLight = Color(0xFFE6F0FA)
+val OnPrimaryContainerLight = Color(0xFF004080)
 
-val SecondaryLight = Color(0xFF171A20)
-val OnSecondaryLight = Color(0xFFFFD100)
-val SecondaryContainerLight = Color(0xFFFFD400)
-val OnSecondaryContainerLight = Color(0xFF161200)
+val SecondaryLight = AppleInk
+val OnSecondaryLight = Color(0xFFFFFFFF)
+val SecondaryContainerLight = Color(0xFFEBEBF0)
+val OnSecondaryContainerLight = AppleInk
 
-val TertiaryLight = Color(0xFF00657D)
+// Stonowany alpejski akcent pomocniczy (np. boulder vs lina na wykresach)
+val TertiaryLight = Color(0xFF3A6B7C)
 val OnTertiaryLight = Color(0xFFFFFFFF)
-val TertiaryContainerLight = Color(0xFFC9ECFF)
-val OnTertiaryContainerLight = Color(0xFF001F28)
+val TertiaryContainerLight = Color(0xFFE6EFF2)
+val OnTertiaryContainerLight = Color(0xFF1D3B46)
 
-val ErrorLight = Color(0xFFBA1A1A)
+val ErrorLight = Color(0xFFC9342B)
 val OnErrorLight = Color(0xFFFFFFFF)
-val ErrorContainerLight = Color(0xFFFFDAD6)
-val OnErrorContainerLight = Color(0xFF410002)
+val ErrorContainerLight = Color(0xFFFCEAE8)
+val OnErrorContainerLight = Color(0xFF6B1410)
 
-val BackgroundLight = Color(0xFFF3F4F1)
-val OnBackgroundLight = Color(0xFF111317)
-val SurfaceLight = Color(0xFFF3F4F1)
-val OnSurfaceLight = Color(0xFF111317)
-val SurfaceVariantLight = Color(0xFFE3E5E8)
-val OnSurfaceVariantLight = Color(0xFF444851)
+val BackgroundLight = AppleParchment
+val OnBackgroundLight = AppleInk
+val SurfaceLight = AppleParchment
+val OnSurfaceLight = AppleInk
+val SurfaceVariantLight = Color(0xFFECECF0)
+val OnSurfaceVariantLight = AppleInkMuted48
 
 val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFEBEDE9)
-val SurfaceContainerLight = Color(0xFFE3E5E2)
-val SurfaceContainerHighLight = Color(0xFFDADDE0)
-val SurfaceContainerHighestLight = Color(0xFFCFD3D8)
+val SurfaceContainerLowLight = ApplePearl
+val SurfaceContainerLight = Color(0xFFEEEEF1)
+val SurfaceContainerHighLight = Color(0xFFE6E6EA)
+val SurfaceContainerHighestLight = Color(0xFFDCDCE2)
 
-val OutlineLight = Color(0xFF6E737D)
-val OutlineVariantLight = Color(0xFFC5C9D1)
+val OutlineLight = Color(0xFF8E8E93)
+val OutlineVariantLight = AppleHairlineLight
 val ScrimLight = Color(0xFF000000)
 
-val InverseSurfaceLight = Color(0xFF181B21)
-val InverseOnSurfaceLight = Color(0xFFF3F4F6)
-val InversePrimaryLight = Color(0xFFFFD100)
+val InverseSurfaceLight = AppleInk
+val InverseOnSurfaceLight = Color(0xFFFFFFFF)
+val InversePrimaryLight = AppleSkyLinkBlue
 
-val WarningContainerLight = Color(0xFFFFEC9E)
-val OnWarningContainerLight = Color(0xFF3E2E00)
+val WarningContainerLight = Color(0xFFFFF4E0)
+val OnWarningContainerLight = Color(0xFF6E4700)
 
-// Dark Colors — Guma Vibram XS Grip2 + Żółć La Sportiva (#FFD100) + Czerwień La Sportiva (#FF554A)
-val PrimaryDark = Color(0xFFFFD100)
-val OnPrimaryDark = Color(0xFF171300)
-val PrimaryContainerDark = Color(0xFF423500)
-val OnPrimaryContainerDark = Color(0xFFFFE36E)
+// Dark Colors — True Black canvas + Near-Black Tiles (#1C1C1E / #272729) + Sky Link Blue (#2997FF)
+val PrimaryDark = AppleSkyLinkBlue
+val OnPrimaryDark = Color(0xFF001C36)
+val PrimaryContainerDark = Color(0xFF102A43)
+val OnPrimaryContainerDark = Color(0xFFA8D4FF)
 
-val SecondaryDark = Color(0xFFFF554A)
-val OnSecondaryDark = Color(0xFF3D0401)
-val SecondaryContainerDark = Color(0xFF5E140F)
-val OnSecondaryContainerDark = Color(0xFFFFDAD5)
+val SecondaryDark = Color(0xFFE5E5EA)
+val OnSecondaryDark = Color(0xFF1D1D1F)
+val SecondaryContainerDark = Color(0xFF333336)
+val OnSecondaryContainerDark = Color(0xFFF5F5F7)
 
-val TertiaryDark = Color(0xFF5CD5F0)
-val OnTertiaryDark = Color(0xFF003643)
-val TertiaryContainerDark = Color(0xFF004D5F)
-val OnTertiaryContainerDark = Color(0xFFC2F0FF)
+val TertiaryDark = Color(0xFF7CB7C9)
+val OnTertiaryDark = Color(0xFF0B2730)
+val TertiaryContainerDark = Color(0xFF1E3740)
+val OnTertiaryContainerDark = Color(0xFFC5E5EF)
 
-val ErrorDark = Color(0xFFFFB4AB)
-val OnErrorDark = Color(0xFF690005)
-val ErrorContainerDark = Color(0xFF93000A)
-val OnErrorContainerDark = Color(0xFFFFDAD6)
+val ErrorDark = Color(0xFFFF6961)
+val OnErrorDark = Color(0xFF3B0907)
+val ErrorContainerDark = Color(0xFF4A1816)
+val OnErrorContainerDark = Color(0xFFFFD1CD)
 
-val BackgroundDark = Color(0xFF0D0F13)
-val OnBackgroundDark = Color(0xFFF1F3F5)
-val SurfaceDark = Color(0xFF0D0F13)
-val OnSurfaceDark = Color(0xFFF1F3F5)
-val SurfaceVariantDark = Color(0xFF232831)
-val OnSurfaceVariantDark = Color(0xFFB7BDC8)
+val BackgroundDark = AppleSurfaceBlack
+val OnBackgroundDark = Color(0xFFFFFFFF)
+val SurfaceDark = AppleSurfaceBlack
+val OnSurfaceDark = Color(0xFFFFFFFF)
+val SurfaceVariantDark = AppleTile2
+val OnSurfaceVariantDark = AppleBodyMutedDark
 
-val SurfaceContainerLowestDark = Color(0xFF15181E)
-val SurfaceContainerLowDark = Color(0xFF191D24)
-val SurfaceContainerDark = Color(0xFF1F242D)
-val SurfaceContainerHighDark = Color(0xFF272D38)
-val SurfaceContainerHighestDark = Color(0xFF313845)
+val SurfaceContainerLowestDark = Color(0xFF1C1C1E)
+val SurfaceContainerLowDark = AppleTile3
+val SurfaceContainerDark = AppleTile1
+val SurfaceContainerHighDark = AppleTile2
+val SurfaceContainerHighestDark = Color(0xFF363638)
 
-val OutlineDark = Color(0xFF838A96)
-val OutlineVariantDark = Color(0xFF333A46)
+val OutlineDark = Color(0xFF6E6E73)
+val OutlineVariantDark = AppleHairlineDark
 val ScrimDark = Color(0xFF000000)
 
-val InverseSurfaceDark = Color(0xFFF1F3F5)
-val InverseOnSurfaceDark = Color(0xFF13161B)
-val InversePrimaryDark = Color(0xFFD31E17)
+val InverseSurfaceDark = Color(0xFFF5F5F7)
+val InverseOnSurfaceDark = AppleInk
+val InversePrimaryDark = AppleActionBlue
 
-val WarningContainerDark = Color(0xFF473700)
-val OnWarningContainerDark = Color(0xFFFFE175)
+val WarningContainerDark = Color(0xFF332611)
+val OnWarningContainerDark = Color(0xFFFFD280)

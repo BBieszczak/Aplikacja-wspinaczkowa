@@ -69,14 +69,14 @@ fun ProfilePredictionScreen(
         // Karta profilu wspinacza
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                tonalElevation = 1.dp,
+                border = BorderStroke(1.dp, semantic.hairline),
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -85,14 +85,14 @@ fun ProfilePredictionScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .background(semantic.dockContainer)
-                            .border(2.dp, semantic.sportivaYellow, CircleShape),
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .border(1.dp, semantic.hairline, CircleShape),
                     ) {
                         Text(
                             text = "BB",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = semantic.sportivaYellow,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -130,7 +130,7 @@ fun ProfilePredictionScreen(
         // Kafelek KPI: predykcja kolejnego poziomu
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = if (selectedCategory == ClimbingCategory.ROPE) {
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 } else {
@@ -207,9 +207,9 @@ fun ProfilePredictionScreen(
         // Wykres trendu z nieliniową krzywą i strefą niepewności
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                tonalElevation = 1.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -279,9 +279,9 @@ fun ProfilePredictionScreen(
         // Piramida trudności
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                tonalElevation = 1.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -355,7 +355,7 @@ private fun SmallKpiCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = modifier,
     ) {
         Column(

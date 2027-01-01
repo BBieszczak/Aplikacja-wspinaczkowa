@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -160,42 +161,18 @@ fun ClimbingApp(
                         }
                     },
                     title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            // Ukośno-pionowy sportowy znacznik La Sportiva P3 (Yellow + Red)
-                            Column(
-                                modifier = Modifier
-                                    .width(5.dp)
-                                    .height(24.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(0.62f)
-                                        .background(semantic.sportivaYellow),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(0.38f)
-                                        .background(semantic.sportivaRed),
-                                )
-                            }
-                            Text(
-                                text = if (isProfileOpen) "Profil i Predykcja" else currentTab.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
+                        Text(
+                            text = if (isProfileOpen) "Profil i Predykcja" else currentTab.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     },
                     actions = {
                         IconButton(onClick = onToggleTheme) {
                             Icon(
                                 imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                                 contentDescription = "Przełącz motyw",
+                                tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         if (!isProfileOpen) {
@@ -203,49 +180,26 @@ fun ClimbingApp(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .padding(end = 14.dp, start = 4.dp)
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(semantic.dockContainer)
-                                    .border(1.5.dp, semantic.sportivaYellow, CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .border(1.dp, semantic.hairline, CircleShape)
                                     .clickable { isProfileOpen = true },
                             ) {
                                 Text(
                                     text = "BB",
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = semantic.sportivaYellow,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
                     },
                 )
-                // Subtelny trójsegmentowy pasek akcentowy inspirowany rantem P3 La Sportiva
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .height(2.5.dp)
-                        .clip(CircleShape),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(0.22f)
-                            .fillMaxHeight()
-                            .background(semantic.sportivaYellow),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(0.14f)
-                            .fillMaxHeight()
-                            .background(semantic.sportivaRed),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(0.64f)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                    )
-                }
+                HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = semantic.hairline,
+                )
             }
         },
         floatingActionButton = {
@@ -254,23 +208,33 @@ fun ClimbingApp(
                     AppTab.ROUTES -> {
                         ExtendedFloatingActionButton(
                             onClick = { showQuickLogSheet = true },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = CircleShape,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
-                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                            elevation = FloatingActionButtonDefaults.elevation(
+                                defaultElevation = 0.dp,
+                                pressedElevation = 0.dp,
+                                focusedElevation = 0.dp,
+                                hoveredElevation = 0.dp,
+                            ),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Quick-Log", fontWeight = FontWeight.Bold) },
+                            text = { Text("Quick-Log", style = MaterialTheme.typography.labelLarge) },
                         )
                     }
                     AppTab.PROJECTS -> {
                         ExtendedFloatingActionButton(
                             onClick = { showAddProjectSheet = true },
-                            shape = RoundedCornerShape(18.dp),
-                            containerColor = semantic.sportivaYellow,
-                            contentColor = semantic.onSportivaYellow,
-                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            elevation = FloatingActionButtonDefaults.elevation(
+                                defaultElevation = 0.dp,
+                                pressedElevation = 0.dp,
+                                focusedElevation = 0.dp,
+                                hoveredElevation = 0.dp,
+                            ),
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Nowy projekt", fontWeight = FontWeight.Bold) },
+                            text = { Text("Nowy projekt", style = MaterialTheme.typography.labelLarge) },
                         )
                     }
                     else -> Unit
@@ -279,7 +243,7 @@ fun ClimbingApp(
         },
         bottomBar = {
             if (!isProfileOpen) {
-                SportivaFloatingBottomBar(
+                AppleFloatingBottomBar(
                     currentTab = currentTab,
                     onSelectTab = { currentTab = it },
                 )
@@ -412,11 +376,11 @@ fun ClimbingApp(
 }
 
 /**
- * Nowoczesny pływający pasek nawigacji w stylu Material Design 3 Expressive (Floating Capsule Toolbar),
- * z kontrastem gumy Vibram i rozwijaną żółtą pigułką La Sportiva dla aktywnej zakładki.
+ * Pływający pasek nawigacji inspirowany Apple DESIGN.md (`floating-sticky-bar` / frosted pill):
+ * płaska powierzchnia Parchment/Tile z subtelną linią hairline 1.dp i pojedynczym akcentem Action Blue.
  */
 @Composable
-private fun SportivaFloatingBottomBar(
+private fun AppleFloatingBottomBar(
     currentTab: AppTab,
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -434,26 +398,26 @@ private fun SportivaFloatingBottomBar(
             shape = CircleShape,
             color = semantic.dockContainer,
             border = BorderStroke(1.dp, semantic.dockBorder),
-            shadowElevation = 12.dp,
-            tonalElevation = 4.dp,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = currentTab == tab
                     val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) semantic.sportivaYellow else Color.Transparent,
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "navPillColor",
                     )
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) semantic.onSportivaYellow else semantic.onDockMuted,
+                        targetValue = if (isSelected) semantic.onDockActive else semantic.onDockMuted,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "navContentColor",
                     )
@@ -462,7 +426,7 @@ private fun SportivaFloatingBottomBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
-                            .height(46.dp)
+                            .height(44.dp)
                             .clip(CircleShape)
                             .background(pillColor)
                             .clickable { onSelectTab(tab) }
@@ -480,7 +444,7 @@ private fun SportivaFloatingBottomBar(
                             imageVector = if (isSelected) tab.filledIcon else tab.outlinedIcon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                         AnimatedVisibility(
                             visible = isSelected,
@@ -488,11 +452,11 @@ private fun SportivaFloatingBottomBar(
                             exit = fadeOut() + shrinkHorizontally(),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(7.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = contentColor,
                                     maxLines = 1,
                                 )
