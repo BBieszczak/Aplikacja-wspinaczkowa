@@ -4,7 +4,14 @@ import kotlin.math.roundToInt
 
 enum class ClimbingCategory(val label: String) {
     ROPE("Lina"),
-    BOULDER("Bouldering"),
+    BOULDER("Bouldering");
+
+    fun displayLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            ROPE -> "Rope"
+            BOULDER -> "Bouldering"
+        }
+    } else label
 }
 
 enum class Discipline(
@@ -14,7 +21,23 @@ enum class Discipline(
 ) {
     ROPE_OUTDOOR("Skały / Góry", "Skały", ClimbingCategory.ROPE),
     BOULDERING("Bouldering", "Baldy", ClimbingCategory.BOULDER),
-    INDOOR("Ścianka Indoor", "Indoor", ClimbingCategory.ROPE),
+    INDOOR("Ścianka Indoor", "Indoor", ClimbingCategory.ROPE);
+
+    fun displayLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            ROPE_OUTDOOR -> "Crag / Alpine"
+            BOULDERING -> "Bouldering"
+            INDOOR -> "Indoor Gym"
+        }
+    } else label
+
+    fun displayShortLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            ROPE_OUTDOOR -> "Crag"
+            BOULDERING -> "Boulders"
+            INDOOR -> "Indoor"
+        }
+    } else shortLabel
 }
 
 enum class AscentStyle(
@@ -44,7 +67,45 @@ enum class AscentStyle(
         beginnerHint = "Po wypracowaniu",
         description = "Czyste przejście całej drogi (lub baldu) bez odpadnięcia i odpoczywania na linie, poprzedzone wcześniejszymi próbami i ćwiczeniem ruchów.",
         detailedExample = "W poprzednich wstawkach spadałeś na trudnym ruchu, ale po wyćwiczeniu sekwencji przechodzisz całość od startu do topu.",
-    ),
+    );
+
+    fun displayHint(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            OS -> "1st try, no beta"
+            FL -> "1st try with beta"
+            RP -> "After projecting"
+        }
+    } else beginnerHint
+
+    fun displayFriendlyBadge(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            OS -> "1st try (OS)"
+            FL -> "With beta (FL)"
+            RP -> "Worked (RP)"
+        }
+    } else {
+        when (this) {
+            OS -> "1. próba (OS)"
+            FL -> "Z podpowiedzią (FL)"
+            RP -> "Wypracowane (RP)"
+        }
+    }
+
+    fun displayDescription(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            OS -> "Clean ascent on the very first try with no prior knowledge, no beta, and without watching anyone else climb it."
+            FL -> "Clean ascent on the first try after watching someone climb the route, seeing a video, or receiving beta tips."
+            RP -> "Clean ascent from ground to anchor without falls or resting, after previous attempts to learn the moves."
+        }
+    } else description
+
+    fun displayExample(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            OS -> "You walk up to a route for the first time, read holds from the ground, and send it cleanly."
+            FL -> "Your partner points out a hidden hold in the crux, then you send on your first attempt."
+            RP -> "You fell on the crux on earlier tries, dialed the sequence, and then climbed the whole route cleanly."
+        }
+    } else detailedExample
 }
 
 enum class GradeScale(
@@ -81,7 +142,34 @@ enum class GradeScale(
         description = "Amerykańska skala boulderowa",
         originAndRules = "Stworzona pod koniec lat 80. w Hueco Tanks (Teksas) przez Johna „Vermina” Shermana (stąd litera V). Jest standardem dla boulderingu w Ameryce Północnej i w wielu aplikacjach treningowych.",
         structureNote = "Zaczyna się od VB (Beginner) i V0, a następnie rośnie liniowo: V1, V2, V3... aż do potwierdzonego na świecie V17 (i otwartych projektów V18).",
-    ),
+    );
+
+    fun displayLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            KURTYKA -> "Kurtyka Scale"
+            FRENCH -> "French Scale"
+            FONT -> "Fontainebleau Scale"
+            V_SCALE -> "V-Scale (Hueco)"
+        }
+    } else label
+
+    fun displayShortLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            KURTYKA -> "Kurtyka"
+            FRENCH -> "French"
+            FONT -> "Font"
+            V_SCALE -> "V-Scale"
+        }
+    } else shortLabel
+
+    fun displayDescription(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            KURTYKA -> "Polish crag and alpine scale"
+            FRENCH -> "International sport & rope scale"
+            FONT -> "European bouldering scale"
+            V_SCALE -> "North American bouldering scale"
+        }
+    } else description
 }
 
 enum class SegmentUnit(
@@ -93,11 +181,25 @@ enum class SegmentUnit(
     BOLTS("wpinka", "wpinki", "wpinek", "wpinek"),
     MOVES("ruch", "ruchy", "ruchów", "ruchów");
 
-    fun formatCount(count: Int): String = when {
-        count == 1 -> "$count $singular"
-        count % 10 in 2..4 && count % 100 !in 12..14 -> "$count $plural2to4"
-        else -> "$count $plural5plus"
+    fun formatCount(count: Int, isEn: Boolean = false): String = if (isEn) {
+        when (this) {
+            BOLTS -> if (count == 1) "$count bolt" else "$count bolts"
+            MOVES -> if (count == 1) "$count move" else "$count moves"
+        }
+    } else {
+        when {
+            count == 1 -> "$count $singular"
+            count % 10 in 2..4 && count % 100 !in 12..14 -> "$count $plural2to4"
+            else -> "$count $plural5plus"
+        }
     }
+
+    fun displayGenitive(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            BOLTS -> "bolts"
+            MOVES -> "moves"
+        }
+    } else genitiveLabel
 }
 
 enum class SkillTier(
@@ -142,6 +244,16 @@ enum class SkillTier(
         fontRange = "7C – 9A+",
         vScaleRange = "V10 – V18",
     );
+
+    fun displayTitle(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            FOUNDATION -> "Foundation"
+            INTERMEDIATE -> "Intermediate"
+            ADVANCED -> "Advanced"
+            EXPERT -> "Expert"
+            ELITE -> "Elite"
+        }
+    } else title
 
     fun rangeFor(scale: GradeScale): String = when (scale) {
         GradeScale.KURTYKA -> kurtykaRange

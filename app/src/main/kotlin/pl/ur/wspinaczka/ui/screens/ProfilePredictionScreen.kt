@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.components.TrendLineCanvas
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
@@ -148,6 +150,7 @@ fun ProfilePredictionScreen(
 
         // Ścisłe rozdzielenie statystyk Lina vs Bouldering (Audyt #2)
         item {
+            val isEn = isEnglish()
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 ClimbingCategory.entries.forEachIndexed { index, category ->
                     SegmentedButton(
@@ -157,7 +160,7 @@ fun ProfilePredictionScreen(
                             index = index,
                             count = ClimbingCategory.entries.size,
                         ),
-                        label = { Text(category.label) },
+                        label = { Text(category.displayLabel(isEn)) },
                     )
                 }
             }
@@ -191,7 +194,11 @@ fun ProfilePredictionScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "PREDYKCJA FORMY · ${selectedCategory.label.uppercase()}",
+                        text = if (isEnglish()) {
+                            "FORM FORECAST · ${selectedCategory.displayLabel(true).uppercase()}"
+                        } else {
+                            "PREDYKCJA FORMY · ${selectedCategory.label.uppercase()}"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -270,12 +277,12 @@ fun ProfilePredictionScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Wykres trendu i prognoza",
+                            text = tr("Wykres trendu i prognoza", "Trend & forecast"),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LegendDot(color = actualColor, label = "Historia")
-                            LegendDot(color = predictionColor, label = "Prognoza")
+                            LegendDot(color = actualColor, label = tr("Historia", "History"))
+                            LegendDot(color = predictionColor, label = tr("Prognoza", "Forecast"))
                         }
                     }
 
@@ -342,11 +349,11 @@ fun ProfilePredictionScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Piramida trudności",
+                            text = tr("Piramida trudności", "Grade pyramid"),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "${analytics.totalAscents} łącznie",
+                            text = if (isEnglish()) "${analytics.totalAscents} total" else "${analytics.totalAscents} łącznie",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -519,7 +526,7 @@ private fun SeasonalGoalCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Cel sezonowy · ${category.label}",
+                        text = "${tr("Cel sezonowy", "Season goal")} · ${category.displayLabel(isEnglish())}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -534,7 +541,7 @@ private fun SeasonalGoalCard(
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Edytuj", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Edytuj", "Edit"), style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -545,12 +552,16 @@ private fun SeasonalGoalCard(
             ) {
                 Column {
                     Text(
-                        text = "$completedAscents / $safeTarget przejść ($percent%)",
+                        text = if (isEnglish()) {
+                            "$completedAscents / $safeTarget sends ($percent%)"
+                        } else {
+                            "$completedAscents / $safeTarget przejść ($percent%)"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Wycena docelowa: $targetGrade",
+                        text = "${tr("Wycena docelowa", "Target grade")}: $targetGrade",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

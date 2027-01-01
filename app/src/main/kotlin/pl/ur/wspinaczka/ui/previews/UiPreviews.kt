@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
@@ -343,6 +344,47 @@ fun SettingsScreenPreview() {
                 homeRegion = "Jura, Sokoliki, Tatry",
                 preferredRopeScale = GradeScale.KURTYKA,
                 preferredBoulderScale = GradeScale.FONT,
+            ),
+            initialSettingsOpen = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Routes Log · English", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun RoutesLogEnglishPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                language = AppLanguage.EN,
+                displayName = "Alex Taylor",
+                preferredRopeScale = GradeScale.FRENCH,
+                preferredBoulderScale = GradeScale.V_SCALE,
+            ),
+            initialTab = AppTab.ROUTES,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Settings · English", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun SettingsEnglishPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                language = AppLanguage.EN,
+                displayName = "Alex Taylor",
+                homeRegion = "Frankenjura, Arco",
+                preferredRopeScale = GradeScale.FRENCH,
+                preferredBoulderScale = GradeScale.V_SCALE,
             ),
             initialSettingsOpen = true,
             cragsOverride = SampleData.fallbackCrags,

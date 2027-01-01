@@ -124,7 +124,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "${preferences.climberLevel.label(preferences.language)} · ${preferences.preferredRopeScale.shortLabel} / ${preferences.preferredBoulderScale.shortLabel}",
+                            text = "${preferences.climberLevel.label(preferences.language)} · ${preferences.preferredRopeScale.displayShortLabel(isEn)} / ${preferences.preferredBoulderScale.displayShortLabel(isEn)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -286,7 +286,7 @@ fun SettingsScreen(
                                 selected = preferences.preferredRopeScale == scale,
                                 onClick = { onUpdatePreferences(preferences.copy(preferredRopeScale = scale)) },
                                 shape = SegmentedButtonDefaults.itemShape(idx, ropeScales.size),
-                                label = { Text(scale.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                                label = { Text(scale.displayLabel(isEn), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                             )
                         }
                     }

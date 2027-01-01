@@ -73,6 +73,8 @@ import pl.ur.wspinaczka.data.ProjectRoute
 import pl.ur.wspinaczka.data.ProjectUpdateLog
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.SegmentUnit
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
 import pl.ur.wspinaczka.ui.components.DisciplinePill
 import pl.ur.wspinaczka.ui.components.GpsSectorLine
@@ -87,7 +89,7 @@ fun ProjectsScreen(
     onMarkCompleted: (ProjectRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabs = listOf("Wszystkie", "Lina", "Bouldering")
+    val tabs = listOf(tr("Wszystkie", "All"), tr("Lina", "Rope"), "Bouldering")
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
 
@@ -139,12 +141,19 @@ fun ProjectsScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Aktywne projekty: ${projects.size} · śr. $avgPercent%",
+                            text = if (isEnglish()) {
+                                "Active projects: ${projects.size} · avg $avgPercent%"
+                            } else {
+                                "Aktywne projekty: ${projects.size} · śr. $avgPercent%"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
-                            text = "Procent wyliczany z liczby zrobionych wpinek lub ruchów. Reguluj je przyciskami -/+ lub w szczegółach.",
+                            text = tr(
+                                "Procent wyliczany z liczby zrobionych wpinek lub ruchów. Reguluj je przyciskami -/+ lub w szczegółach.",
+                                "Progress is calculated from completed bolts or moves. Adjust with -/+ or inside details.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
                         )
@@ -422,7 +431,7 @@ private fun ProjectCard(
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(5.dp))
-                    Text("Wpinki / Info")
+                    Text(tr("Wpinki / Info", "Progress / Info"))
                 }
                 Button(
                     onClick = onMarkCompleted,
@@ -434,7 +443,7 @@ private fun ProjectCard(
                 ) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(5.dp))
-                    Text("Zaliczone!")
+                    Text(tr("Zaliczone!", "Sent!"))
                 }
             }
         }

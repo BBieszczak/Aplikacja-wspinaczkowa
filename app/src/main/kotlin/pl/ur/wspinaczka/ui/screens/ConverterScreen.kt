@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.ConversionResult
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,7 +108,7 @@ fun ConverterScreen(
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Skala wejściowa",
+                            text = tr("Skala wejściowa", "Input scale"),
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
@@ -116,6 +118,7 @@ fun ConverterScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
+                        val isEn = isEnglish()
                         GradeScale.entries.forEach { scale ->
                             FilterChip(
                                 selected = sourceScale == scale,
@@ -123,7 +126,7 @@ fun ConverterScreen(
                                     sourceScale = scale
                                     selectedGrade = ScaleConverter.defaultGradeFor(scale)
                                 },
-                                label = { Text(scale.shortLabel) },
+                                label = { Text(scale.displayShortLabel(isEn)) },
                             )
                         }
                     }
@@ -307,7 +310,7 @@ fun ConverterScreen(
         // Nagłówek wyników przedziałowych (bez zbędnego przycisku Reset)
         item {
             Text(
-                text = "Odpowiadające przedziały",
+                text = tr("Odpowiadające przedziały", "Equivalent ranges"),
                 style = MaterialTheme.typography.titleMedium,
             )
         }

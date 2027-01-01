@@ -68,6 +68,8 @@ import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SafetyTopic
 import pl.ur.wspinaczka.data.SkillItem
 import pl.ur.wspinaczka.data.SkillTier
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,11 +147,15 @@ fun SkillsScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Baza Techniki i Biomechaniki",
+                                text = tr("Baza Techniki i Biomechaniki", "Technique & Biomechanics Base"),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "Opanowano $masteredCount z ${skills.size} umiejętności · dotknij karty po pełny przewodnik",
+                                text = if (isEnglish()) {
+                                    "Mastered $masteredCount of ${skills.size} skills · tap a card for the full guide"
+                                } else {
+                                    "Opanowano $masteredCount z ${skills.size} umiejętności · dotknij karty po pełny przewodnik"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -168,10 +174,11 @@ fun SkillsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Twoja preferowana skala wycen:",
+                            text = tr("Twoja preferowana skala wycen:", "Preferred grade scale:"),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            val isEn = isEnglish()
                             GradeScale.entries.forEachIndexed { idx, scale ->
                                 SegmentedButton(
                                     selected = preferredScale == scale,
@@ -182,7 +189,7 @@ fun SkillsScreen(
                                     ),
                                     label = {
                                         Text(
-                                            text = scale.shortLabel,
+                                            text = scale.displayShortLabel(isEn),
                                             maxLines = 1,
                                             style = MaterialTheme.typography.labelSmall,
                                         )
@@ -199,7 +206,7 @@ fun SkillsScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Poradniki: Węzły i Asekuracja",
+                    text = tr("Poradniki: Węzły i Asekuracja", "Guides: Knots & Belaying"),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 SafetyWarningBanner(
@@ -412,15 +419,15 @@ private fun WarmupChecklistCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Rozgrzewka przed sesją",
+                        text = tr("Rozgrzewka przed sesją", "Pre-session warm-up"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (allDone) {
-                            "Gotowe! Jesteś rozgrzany ($doneCount / $totalCount)"
+                            if (isEnglish()) "Ready! You're warmed up ($doneCount / $totalCount)" else "Gotowe! Jesteś rozgrzany ($doneCount / $totalCount)"
                         } else {
-                            "Krótka checklista · $doneCount / $totalCount kroków"
+                            if (isEnglish()) "Quick checklist · $doneCount / $totalCount steps" else "Krótka checklista · $doneCount / $totalCount kroków"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

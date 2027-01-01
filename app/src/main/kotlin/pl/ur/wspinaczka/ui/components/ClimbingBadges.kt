@@ -56,6 +56,8 @@ import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.TrendPoint
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 
 @Composable
@@ -65,21 +67,14 @@ fun AscentStyleBadge(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val isEn = isEnglish()
     val semantic = WspinaczkaThemeTokens.semantic
     val (bg, fg) = when (style) {
         AscentStyle.OS -> semantic.styleOsContainer to semantic.onStyleOsContainer
         AscentStyle.FL -> semantic.styleFlashContainer to semantic.onStyleFlashContainer
         AscentStyle.RP -> semantic.styleRpContainer to semantic.onStyleRpContainer
     }
-    val text = if (showFriendlyLabel) {
-        when (style) {
-            AscentStyle.OS -> "1. próba (OS)"
-            AscentStyle.FL -> "Z podpowiedzią (FL)"
-            AscentStyle.RP -> "Wypracowane (RP)"
-        }
-    } else {
-        style.code
-    }
+    val text = if (showFriendlyLabel) style.displayFriendlyBadge(isEn) else style.code
 
     if (onClick != null) {
         Surface(
@@ -136,17 +131,21 @@ fun AscentStyleGuideDialog(
         },
         title = {
             Text(
-                text = "Style przejść: OS, FL i RP",
+                text = tr("Style przejść: OS, FL i RP", "Ascent styles: OS, FL & RP"),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
+            val isEn = isEnglish()
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Wspinacze zapisują nie tylko wycenę drogi, ale też sposób, w jaki udało się ją pokonać bez odpadnięcia:",
+                    text = tr(
+                        "Wspinacze zapisują nie tylko wycenę drogi, ale też sposób, w jaki udało się ją pokonać bez odpadnięcia:",
+                        "Climbers log not only the route grade, but also the style of a clean ascent without falling:",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -166,17 +165,17 @@ fun AscentStyleGuideDialog(
                             ) {
                                 AscentStyleBadge(style = style, showFriendlyLabel = false)
                                 Text(
-                                    text = "${style.label} — ${style.beginnerHint}",
+                                    text = "${style.label} — ${style.displayHint(isEn)}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
                             Text(
-                                text = style.description,
+                                text = style.displayDescription(isEn),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Text(
-                                text = "Przykład: ${style.detailedExample}",
+                                text = "${tr("Przykład", "Example")}: ${style.displayExample(isEn)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -187,7 +186,7 @@ fun AscentStyleGuideDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) {
-                Text("Wszystko jasne")
+                Text(tr("Wszystko jasne", "Got it"))
             }
         },
     )
@@ -364,7 +363,7 @@ fun DisciplinePill(
             modifier = Modifier.size(13.dp),
         )
         Text(
-            text = discipline.shortLabel,
+            text = discipline.displayShortLabel(isEnglish()),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

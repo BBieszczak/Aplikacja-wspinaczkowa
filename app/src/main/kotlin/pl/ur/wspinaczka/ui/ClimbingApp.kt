@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,7 @@ import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.LocalAppLanguage
 import pl.ur.wspinaczka.data.LocalizedChromeStrings
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.UserPreferences
@@ -138,11 +140,10 @@ fun ClimbingApp(
 ) {
     val context = LocalContext.current
     val semantic = WspinaczkaThemeTokens.semantic
-    val strings = remember(userPreferences.language) {
-        chromeStringsFor(userPreferences.language)
-    }
-
     var localPrefs by remember(userPreferences) { mutableStateOf(userPreferences) }
+    val strings = remember(localPrefs.language) {
+        chromeStringsFor(localPrefs.language)
+    }
     val updatePrefs: (UserPreferences) -> Unit = { updated ->
         localPrefs = updated
         onUpdatePreferences(updated)
@@ -177,6 +178,7 @@ fun ClimbingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    CompositionLocalProvider(LocalAppLanguage provides localPrefs.language) {
     if (showOnboarding) {
         OnboardingScreen(
             preferences = localPrefs,
@@ -199,8 +201,7 @@ fun ClimbingApp(
                 }
             },
         )
-        return
-    }
+    } else {
 
     val isSubScreenOpen = isProfileOpen || isSettingsOpen
     val addCustomCrag: (CragRegion) -> Unit = { newCrag ->
@@ -519,6 +520,8 @@ fun ClimbingApp(
                 }
             },
         )
+    }
+    }
     }
 }
 

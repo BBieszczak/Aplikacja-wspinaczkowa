@@ -394,7 +394,7 @@ private fun OnboardingStepScales(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ScaleOptionTile(
-                title = GradeScale.KURTYKA.label,
+                title = GradeScale.KURTYKA.displayLabel(isEn),
                 example = "np. VI.2, VI.3+",
                 selected = prefs.preferredRopeScale == GradeScale.KURTYKA,
                 onClick = {
@@ -409,7 +409,7 @@ private fun OnboardingStepScales(
                 modifier = Modifier.weight(1f),
             )
             ScaleOptionTile(
-                title = GradeScale.FRENCH.label,
+                title = GradeScale.FRENCH.displayLabel(isEn),
                 example = "np. 6c, 7a+",
                 selected = prefs.preferredRopeScale == GradeScale.FRENCH,
                 onClick = {

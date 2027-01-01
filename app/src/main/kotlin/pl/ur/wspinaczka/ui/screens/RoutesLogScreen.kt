@@ -90,6 +90,8 @@ import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ScaleConverter
+import pl.ur.wspinaczka.data.isEnglish
+import pl.ur.wspinaczka.data.tr
 import pl.ur.wspinaczka.ui.components.AddCustomLocationDialog
 import pl.ur.wspinaczka.ui.components.AscentStyleBadge
 import pl.ur.wspinaczka.ui.components.AscentStyleGuideDialog
@@ -190,7 +192,7 @@ fun RoutesLogScreen(
                         onValueChange = { query = it },
                         placeholder = {
                             Text(
-                                "Szukaj drogi, regionu lub wyceny...",
+                                tr("Szukaj drogi, regionu lub wyceny...", "Search route, crag or grade..."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -198,14 +200,14 @@ fun RoutesLogScreen(
                         leadingIcon = {
                             Icon(
                                 Icons.Outlined.Search,
-                                contentDescription = "Szukaj",
+                                contentDescription = tr("Szukaj", "Search"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         trailingIcon = if (query.isNotEmpty()) {
                             {
                                 IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Wyczyść")
+                                    Icon(Icons.Outlined.Close, contentDescription = tr("Wyczyść", "Clear"))
                                 }
                             }
                         } else {
@@ -290,6 +292,7 @@ fun RoutesLogScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
+                val isEn = isEnglish()
                 FilterChip(
                     selected = activeFilterCount == 0,
                     onClick = {
@@ -298,7 +301,7 @@ fun RoutesLogScreen(
                         selectedRegion = null
                         sortOrder = RouteSortOrder.RECENT
                     },
-                    label = { Text("Wszystkie") },
+                    label = { Text(tr("Wszystkie", "All")) },
                 )
                 Discipline.entries.forEach { discipline ->
                     FilterChip(
@@ -306,7 +309,7 @@ fun RoutesLogScreen(
                         onClick = {
                             selectedDiscipline = if (selectedDiscipline == discipline) null else discipline
                         },
-                        label = { Text(discipline.shortLabel) },
+                        label = { Text(discipline.displayShortLabel(isEn)) },
                     )
                 }
                 AscentStyle.entries.forEach { style ->
@@ -315,7 +318,7 @@ fun RoutesLogScreen(
                         onClick = {
                             selectedStyle = if (selectedStyle == style) null else style
                         },
-                        label = { Text("${style.label} · ${style.beginnerHint}") },
+                        label = { Text("${style.label} · ${style.displayHint(isEn)}") },
                     )
                 }
                 AssistChip(
@@ -323,14 +326,14 @@ fun RoutesLogScreen(
                     leadingIcon = {
                         Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Opis stylów przejść") },
+                    label = { Text(tr("Opis stylów przejść", "Style guide")) },
                 )
                 AssistChip(
                     onClick = { showAddLocationDialog = true },
                     leadingIcon = {
                         Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Dodaj lokalizację") },
+                    label = { Text(tr("Dodaj lokalizację", "Add location")) },
                 )
             }
         }
@@ -374,18 +377,21 @@ fun RoutesLogScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Ostatnie przejścia",
+                        text = tr("Ostatnie przejścia", "Recent sends"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Dotknij kafelka po szczegóły lub ikony suwaków, aby filtrować regiony",
+                        text = tr(
+                            "Dotknij kafelka po szczegóły lub ikony suwaków, aby filtrować regiony",
+                            "Tap a card for details or the sliders icon to filter regions",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${filteredEntries.size} wpisów",
+                        text = if (isEnglish()) "${filteredEntries.size} sends" else "${filteredEntries.size} wpisów",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -400,7 +406,7 @@ fun RoutesLogScreen(
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Eksport", style = MaterialTheme.typography.labelMedium)
+                        Text(tr("Eksport", "Export"), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -1150,7 +1156,7 @@ private fun MiniTrendCarouselCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Trend · Lina",
+                        text = tr("Trend · Lina", "Trend · Rope"),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -1182,8 +1188,11 @@ private fun MiniTrendCarouselCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val windowLabel = if (isEnglish()) {
+                    analytics.predictedWindow.replace("tygodni", "weeks").replace("tygodnie", "weeks")
+                } else analytics.predictedWindow
                 Text(
-                    text = "Prognoza: ${analytics.predictedWindow}",
+                    text = "${tr("Prognoza", "Forecast")}: $windowLabel",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1263,7 +1272,7 @@ private fun SplitCountersCarouselCard(
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = "LINA (SKAŁY / GÓRY)",
+                    text = tr("LINA (SKAŁY / GÓRY)", "ROPE (CRAG / ALPINE)"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -1433,8 +1442,24 @@ private fun ClimbEntryCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         DisciplinePill(discipline = entry.discipline)
+                        val isEn = isEnglish()
+                        val attemptsText = if (isEn) {
+                            if (entry.attempts == 1) "1 try" else "${entry.attempts} tries"
+                        } else {
+                            "${entry.attempts} ${attemptsWord(entry.attempts)}"
+                        }
+                        val dateText = if (isEn) {
+                            entry.dateLabel
+                                .replace("Dzisiaj", "Today")
+                                .replace("Wczoraj", "Yesterday")
+                                .replace("Tydzień temu", "1 week ago")
+                                .replace("tygodnie temu", "weeks ago")
+                                .replace("tygodni temu", "weeks ago")
+                                .replace("dni temu", "days ago")
+                                .replace("dzień temu", "day ago")
+                        } else entry.dateLabel
                         Text(
-                            text = "${entry.attempts} ${attemptsWord(entry.attempts)} · ${entry.dateLabel}",
+                            text = "$attemptsText · $dateText",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (entry.dateLabel == "Dzisiaj") semantic.ropeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                         )

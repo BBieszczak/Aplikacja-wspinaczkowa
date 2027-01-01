@@ -1,7 +1,20 @@
 package pl.ur.wspinaczka.data
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+
+val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.PL }
+
+@Composable
+@ReadOnlyComposable
+fun isEnglish(): Boolean = LocalAppLanguage.current == AppLanguage.EN
+
+@Composable
+@ReadOnlyComposable
+fun tr(pl: String, en: String): String = if (isEnglish()) en else pl
 
 enum class AppLanguage(val code: String, val nativeLabel: String) {
     PL("pl", "Polski"),
