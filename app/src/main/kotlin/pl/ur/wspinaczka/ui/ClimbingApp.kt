@@ -1,5 +1,8 @@
 package pl.ur.wspinaczka.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -74,6 +77,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.ur.wspinaczka.data.AppBackupCodec
+import pl.ur.wspinaczka.data.AppBackupPayload
 import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
@@ -82,6 +87,7 @@ import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.LocalAppLanguage
+import pl.ur.wspinaczka.data.LocalMeasurementUnit
 import pl.ur.wspinaczka.data.LocalizedChromeStrings
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.UserPreferences
@@ -174,11 +180,84 @@ fun ClimbingApp(
     var entries by remember { mutableStateOf(SampleData.initialEntries) }
     var projects by remember { mutableStateOf(SampleData.initialProjects) }
     var skills by remember { mutableStateOf(SampleData.initialSkills) }
+    var warmupDoneIds by remember { mutableStateOf(setOf<String>()) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    CompositionLocalProvider(LocalAppLanguage provides localPrefs.language) {
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val payload = AppBackupPayload(
+                preferences = localPrefs,
+                entries = entries,
+                projects = projects,
+                customCrags = crags.filter { it.isCustom },
+                masteredSkillIds = skills.filter { it.mastered }.mapTo(mutableSetOf()) { it.id },
+                warmupDoneIds = warmupDoneIds,
+            )
+            val result = AppBackupCodec.writeToUri(context, uri, payload)
+            scope.launch {
+                val msg = if (result.isSuccess) {
+                    if (localPrefs.language == AppLanguage.EN) "Backup exported (${entries.size} routes, ${projects.size} projects)"
+                    else "Zapisano kopię zapasową (${entries.size} dróg, ${projects.size} proj.)"
+                } else {
+                    if (localPrefs.language == AppLanguage.EN) "Export failed: ${result.exceptionOrNull()?.localizedMessage}"
+                    else "Błąd eksportu: ${result.exceptionOrNull()?.localizedMessage}"
+                }
+                snackbarHostState.showSnackbar(msg)
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val result = AppBackupCodec.readFromUri(context, uri)
+            scope.launch {
+                result.onSuccess { backup ->
+                    updatePrefs(backup.preferences.copy(onboardingCompleted = true))
+                    entries = backup.entries
+                    projects = backup.projects
+                    if (backup.customCrags.isNotEmpty()) {
+                        val existingIds = crags.mapTo(mutableSetOf()) { it.id }
+                        crags = backup.customCrags.filterNot { it.id in existingIds } + crags
+                    }
+                    skills = skills.map { item -> item.copy(mastered = item.id in backup.masteredSkillIds) }
+                    warmupDoneIds = backup.warmupDoneIds
+                    val msg = if (backup.preferences.language == AppLanguage.EN) {
+                        "Backup restored (${backup.entries.size} routes, ${backup.projects.size} projects)"
+                    } else {
+                        "Przywrócono kopię (${backup.entries.size} dróg, ${backup.projects.size} proj.)"
+                    }
+                    snackbarHostState.showSnackbar(msg)
+                }.onFailure { err ->
+                    val msg = if (localPrefs.language == AppLanguage.EN) {
+                        "Invalid backup file: ${err.localizedMessage}"
+                    } else {
+                        "Nieprawidłowy plik kopii: ${err.localizedMessage}"
+                    }
+                    snackbarHostState.showSnackbar(msg)
+                }
+            }
+        }
+    }
+
+    BackHandler(enabled = showQuickLogSheet || showAddProjectSheet || isProfileOpen || isSettingsOpen) {
+        when {
+            showQuickLogSheet -> showQuickLogSheet = false
+            showAddProjectSheet -> showAddProjectSheet = false
+            isSettingsOpen -> isSettingsOpen = false
+            isProfileOpen -> isProfileOpen = false
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalAppLanguage provides localPrefs.language,
+        LocalMeasurementUnit provides localPrefs.measurementUnit,
+    ) {
     if (showOnboarding) {
         OnboardingScreen(
             preferences = localPrefs,
@@ -356,6 +435,12 @@ fun ClimbingApp(
                 isSettingsOpen -> SettingsScreen(
                     preferences = localPrefs,
                     onUpdatePreferences = updatePrefs,
+                    onExportBackupJson = {
+                        exportBackupLauncher.launch("wspinaczka_backup.json")
+                    },
+                    onImportBackupJson = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    },
                     onRerunOnboarding = {
                         onboardingStartStep = 0
                         showOnboarding = true
@@ -475,6 +560,8 @@ fun ClimbingApp(
                         onSelectPreferredScale = { preferredSkillScale = it },
                         safetyTopics = SampleData.safetyTopics,
                         disclaimerAccepted = disclaimerAccepted,
+                        warmupDoneIds = warmupDoneIds,
+                        onWarmupDoneIdsChange = { warmupDoneIds = it },
                         onToggleSkill = { skillId ->
                             skills = skills.map { item ->
                                 if (item.id == skillId) item.copy(mastered = !item.mastered) else item

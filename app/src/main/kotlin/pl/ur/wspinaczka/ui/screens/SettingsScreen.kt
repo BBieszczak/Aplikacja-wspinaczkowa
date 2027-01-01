@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.LocationOn
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +73,8 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 fun SettingsScreen(
     preferences: UserPreferences,
     onUpdatePreferences: (UserPreferences) -> Unit,
+    onExportBackupJson: () -> Unit = {},
+    onImportBackupJson: () -> Unit = {},
     onRerunOnboarding: () -> Unit,
     onResetDefaults: () -> Unit,
     modifier: Modifier = Modifier,
@@ -396,6 +400,25 @@ fun SettingsScreen(
                     label = if (isEn) "Bouldering goal" else "Cel · Bouldering",
                     value = "${preferences.seasonGoalBoulderCount} · ${preferences.seasonGoalBoulderGrade}",
                     onClick = { editGoalCategory = ClimbingCategory.BOULDER },
+                )
+            }
+        }
+
+        // Sekcja: Kopia zapasowa JSON
+        item {
+            SettingsGroup(title = if (isEn) "Backup & Restore (JSON)" else "Kopia zapasowa (JSON)") {
+                SettingsRowItem(
+                    icon = Icons.Outlined.Download,
+                    label = if (isEn) "Export backup (.json)" else "Eksportuj kopię (.json)",
+                    value = if (isEn) "Save file" else "Zapisz plik",
+                    onClick = onExportBackupJson,
+                )
+                HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                SettingsRowItem(
+                    icon = Icons.Outlined.UploadFile,
+                    label = if (isEn) "Import backup (.json)" else "Importuj kopię (.json)",
+                    value = if (isEn) "Restore" else "Przywróć",
+                    onClick = onImportBackupJson,
                 )
             }
         }
