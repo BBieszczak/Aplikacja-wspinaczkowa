@@ -64,6 +64,9 @@ import pl.ur.wspinaczka.data.tr
 @Composable
 fun QuickLogBottomSheet(
     crags: List<CragRegion>,
+    defaultRopeScale: GradeScale = GradeScale.KURTYKA,
+    defaultBoulderScale: GradeScale = GradeScale.FONT,
+    defaultDiscipline: Discipline = Discipline.BOULDERING,
     onAddCustomCrag: (CragRegion) -> Unit,
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
@@ -78,6 +81,9 @@ fun QuickLogBottomSheet(
     ) {
         QuickLogSheetContent(
             crags = crags,
+            defaultRopeScale = defaultRopeScale,
+            defaultBoulderScale = defaultBoulderScale,
+            defaultDiscipline = defaultDiscipline,
             onAddCustomCrag = onAddCustomCrag,
             onDismiss = onDismiss,
             onSave = onSave,
@@ -89,6 +95,9 @@ fun QuickLogBottomSheet(
 @Composable
 fun QuickLogSheetContent(
     crags: List<CragRegion>,
+    defaultRopeScale: GradeScale = GradeScale.KURTYKA,
+    defaultBoulderScale: GradeScale = GradeScale.FONT,
+    defaultDiscipline: Discipline = Discipline.BOULDERING,
     onAddCustomCrag: (CragRegion) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (ClimbEntry) -> Unit,
@@ -98,10 +107,11 @@ fun QuickLogSheetContent(
 ) {
     var quickStatsOnly by remember { mutableStateOf(initialQuickStatsOnly) }
     var batchCount by remember { mutableIntStateOf(1) }
-    var selectedDiscipline by remember { mutableStateOf(Discipline.BOULDERING) }
+    var selectedDiscipline by remember { mutableStateOf(defaultDiscipline) }
     var routeName by remember { mutableStateOf("") }
-    var selectedScale by remember { mutableStateOf(GradeScale.FONT) }
-    var selectedGrade by remember { mutableStateOf("6B+") }
+    val initialScale = if (defaultDiscipline == Discipline.BOULDERING) defaultBoulderScale else defaultRopeScale
+    var selectedScale by remember { mutableStateOf(initialScale) }
+    var selectedGrade by remember { mutableStateOf(ScaleConverter.defaultGradeFor(initialScale)) }
     var selectedStyle by remember { mutableStateOf(AscentStyle.RP) }
     var attempts by remember { mutableIntStateOf(1) }
     var formationAndLength by remember { mutableStateOf("") }
@@ -314,18 +324,33 @@ fun QuickLogSheetContent(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            val visibleScales = remember(selectedDiscipline) {
+                when (selectedDiscipline) {
+                    Discipline.BOULDERING -> listOf(GradeScale.FONT, GradeScale.V_SCALE)
+                    Discipline.ROPE_OUTDOOR -> listOf(GradeScale.KURTYKA, GradeScale.FRENCH)
+                    Discipline.INDOOR -> GradeScale.entries
+                }
+            }
+            LaunchedEffect(selectedDiscipline) {
+                if (selectedScale !in visibleScales) {
+                    val targetScale = if (selectedDiscipline == Discipline.BOULDERING) defaultBoulderScale else defaultRopeScale
+                    selectedScale = targetScale
+                    selectedGrade = ScaleConverter.defaultGradeFor(targetScale)
+                }
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                GradeScale.entries.forEach { scale ->
+                val isEnScale = isEnglish()
+                visibleScales.forEach { scale ->
                     FilterChip(
                         selected = selectedScale == scale,
                         onClick = {
                             selectedScale = scale
                             selectedGrade = ScaleConverter.defaultGradeFor(scale)
                         },
-                        label = { Text(scale.shortLabel) },
+                        label = { Text(scale.displayShortLabel(isEnScale)) },
                     )
                 }
             }
@@ -357,40 +382,39 @@ fun QuickLogSheetContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("Styl przejścia", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Styl przejścia", "Style"), style = MaterialTheme.typography.labelLarge)
+                if (!quickStatsOnly) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(tr("Próby:", "Tries:"), style = MaterialTheme.typography.labelMedium)
+                        FilledTonalIconButton(
+                            onClick = { if (attempts > 1) attempts -= 1 },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(Icons.Outlined.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = attempts.toString(),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        FilledTonalIconButton(
+                            onClick = { attempts += 1 },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                } else {
                     TextButton(
                         onClick = { showStyleGuideDialog = true },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("Co to OS / FL / RP?", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("Próby:", style = MaterialTheme.typography.labelMedium)
-                    FilledTonalIconButton(
-                        onClick = { if (attempts > 1) attempts -= 1 },
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(Icons.Outlined.Remove, contentDescription = "Mniej prób", modifier = Modifier.size(16.dp))
-                    }
-                    Text(
-                        text = attempts.toString(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    FilledTonalIconButton(
-                        onClick = { attempts += 1 },
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Więcej prób", modifier = Modifier.size(16.dp))
+                        Text(tr("Co oznaczają?", "What are these?"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

@@ -1002,6 +1002,8 @@ fun ProjectDetailSheetContent(
 @Composable
 fun AddProjectBottomSheet(
     crags: List<CragRegion>,
+    defaultRopeScale: GradeScale = GradeScale.KURTYKA,
+    defaultBoulderScale: GradeScale = GradeScale.FONT,
     onAddCustomCrag: (CragRegion) -> Unit,
     onDismiss: () -> Unit,
     onAddProject: (ProjectRoute) -> Unit,
@@ -1017,14 +1019,15 @@ fun AddProjectBottomSheet(
     ) {
         var selectedDiscipline by remember { mutableStateOf(Discipline.ROPE_OUTDOOR) }
         var name by remember { mutableStateOf("") }
-        var selectedScale by remember { mutableStateOf(GradeScale.KURTYKA) }
-        var selectedGrade by remember { mutableStateOf("VI.4") }
+        var selectedScale by remember { mutableStateOf(defaultRopeScale) }
+        var selectedGrade by remember { mutableStateOf(ScaleConverter.defaultGradeFor(defaultRopeScale)) }
         var segmentUnit by remember { mutableStateOf(SegmentUnit.BOLTS) }
         var totalSegments by remember { mutableIntStateOf(10) }
-        var completedSegments by remember { mutableIntStateOf(3) }
+        var completedSegments by remember { mutableIntStateOf(0) }
         var highPoint by remember { mutableStateOf("") }
         var crux by remember { mutableStateOf("") }
         var betaAndGear by remember { mutableStateOf("") }
+        var showMoreOptions by remember { mutableStateOf(false) }
 
         val matchingCrags = remember(selectedDiscipline, crags) {
             crags.filter { it.discipline == selectedDiscipline }.ifEmpty { crags }
@@ -1074,17 +1077,17 @@ fun AddProjectBottomSheet(
                         onClick = {
                             selectedDiscipline = discipline
                             if (discipline == Discipline.BOULDERING) {
-                                selectedScale = GradeScale.FONT
-                                selectedGrade = "7A"
+                                selectedScale = defaultBoulderScale
+                                selectedGrade = ScaleConverter.defaultGradeFor(defaultBoulderScale)
                                 segmentUnit = SegmentUnit.MOVES
                                 totalSegments = 8
-                                completedSegments = 2
+                                completedSegments = 0
                             } else {
-                                selectedScale = GradeScale.KURTYKA
-                                selectedGrade = "VI.4"
+                                selectedScale = defaultRopeScale
+                                selectedGrade = ScaleConverter.defaultGradeFor(defaultRopeScale)
                                 segmentUnit = SegmentUnit.BOLTS
                                 totalSegments = 10
-                                completedSegments = 3
+                                completedSegments = 0
                             }
                         },
                         shape = SegmentedButtonDefaults.itemShape(index = idx, count = Discipline.entries.size),
@@ -1096,48 +1099,34 @@ fun AddProjectBottomSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nazwa projektu") },
-                placeholder = { Text("np. Chiński Maharadża") },
+                label = { Text(tr("Nazwa projektu", "Project name")) },
+                placeholder = { Text(tr("np. Chiński Maharadża", "e.g. Dream Line")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // Lokalizacja + własny region
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Lokalizacja", style = MaterialTheme.typography.labelLarge)
-                AssistChip(
-                    onClick = { showAddLocationDialog = true },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    label = { Text("Dodaj lokalizację", style = MaterialTheme.typography.labelSmall) },
-                )
+            // Skala i docelowa wycena (dopasowane do dyscypliny)
+            val visibleProjectScales = remember(selectedDiscipline) {
+                when (selectedDiscipline) {
+                    Discipline.BOULDERING -> listOf(GradeScale.FONT, GradeScale.V_SCALE)
+                    Discipline.ROPE_OUTDOOR -> listOf(GradeScale.KURTYKA, GradeScale.FRENCH)
+                    Discipline.INDOOR -> GradeScale.entries
+                }
             }
-
-            LocationPickerField(
-                selectedCrag = selectedCrag,
-                totalCount = matchingCrags.size,
-                onClick = { showLocationPickerSheet = true },
-            )
-
-            // Skala i docelowa wycena
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                GradeScale.entries.forEach { scale ->
+                val isEnScale = isEnglish()
+                visibleProjectScales.forEach { scale ->
                     FilterChip(
                         selected = selectedScale == scale,
                         onClick = {
                             selectedScale = scale
                             selectedGrade = ScaleConverter.defaultGradeFor(scale)
                         },
-                        label = { Text(scale.shortLabel) },
+                        label = { Text(scale.displayShortLabel(isEnScale)) },
                     )
                 }
             }
@@ -1154,6 +1143,44 @@ fun AddProjectBottomSheet(
                     )
                 }
             }
+
+            // Opcjonalne szczegóły ukryte domyślnie (progressive disclosure)
+            TextButton(
+                onClick = { showMoreOptions = !showMoreOptions },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (showMoreOptions) {
+                        tr("▲ Ukryj dodatkowe szczegóły", "▲ Hide optional details")
+                    } else {
+                        tr("+ Więcej szczegółów (lokalizacja, wpinki, beta)", "+ More details (location, bolts, beta)")
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+
+            if (showMoreOptions) {
+            // Lokalizacja + własny region
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tr("Lokalizacja", "Location"), style = MaterialTheme.typography.labelLarge)
+                AssistChip(
+                    onClick = { showAddLocationDialog = true },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text(tr("Dodaj lokalizację", "Add location"), style = MaterialTheme.typography.labelSmall) },
+                )
+            }
+
+            LocationPickerField(
+                selectedCrag = selectedCrag,
+                totalCount = matchingCrags.size,
+                onClick = { showLocationPickerSheet = true },
+            )
 
             // Wpinki lub ruchy -> automatyczny % projektu
             Surface(
@@ -1251,11 +1278,12 @@ fun AddProjectBottomSheet(
             OutlinedTextField(
                 value = betaAndGear,
                 onValueChange = { betaAndGear = it },
-                label = { Text("Dodatkowe informacje (beta, sprzęt, warunki)") },
+                label = { Text(tr("Dodatkowe informacje (beta, sprzęt, warunki)", "Notes (beta, gear, conditions)")) },
                 minLines = 2,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
+            }
 
             Button(
                 onClick = {
