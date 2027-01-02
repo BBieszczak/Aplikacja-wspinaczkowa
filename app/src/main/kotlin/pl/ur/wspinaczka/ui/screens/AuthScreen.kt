@@ -126,7 +126,7 @@ fun AuthScreen(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = if (isEn) "Cloud Sync" else "Chmura Firebase",
+                        text = if (isEn) "Account" else "Konto",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
@@ -184,16 +184,16 @@ fun AuthScreen(
                     )
                 }
                 Text(
-                    text = if (isEn) "Your climbs, everywhere" else "Twój dziennik w chmurze",
+                    text = if (isEn) "Your climbing log" else "Twój dziennik wspinaczkowy",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     text = if (isEn) {
-                        "Sign in with Google or email to automatically back up and restore your routes, projects, and stats on any phone."
+                        "Keep your climbs, projects, and stats synced across devices."
                     } else {
-                        "Zaloguj się przez Google lub e-mail, aby Twoje drogi, projekty i statystyki automatycznie wczytywały się na każdym urządzeniu."
+                        "Zapisuj drogi, projekty i statystyki na swoim koncie."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -428,16 +428,16 @@ fun AuthScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = if (isEn) "Signing in & syncing..." else "Logowanie i wczytywanie danych...",
+                                text = if (isEn) "Please wait..." else "Chwilkę...",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         } else {
                             Text(
                                 text = if (mode == AuthMode.SIGN_IN) {
-                                    if (isEn) "Sign in & load data" else "Zaloguj się i wczytaj dane"
+                                    if (isEn) "Sign in" else "Zaloguj się"
                                 } else {
-                                    if (isEn) "Create account & sync" else "Utwórz konto w chmurze"
+                                    if (isEn) "Create account" else "Utwórz konto"
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
@@ -447,7 +447,7 @@ fun AuthScreen(
                 }
             }
 
-            // Opcja kontynuacji bez konta (tryb offline) lub powrót do ustawień
+            // Opcja kontynuacji bez konta lub powrót do ustawień
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
@@ -460,7 +460,7 @@ fun AuthScreen(
                         text = if (isModalFromSettings) {
                             if (isEn) "Back to Settings" else "Wróć do Ustawień"
                         } else {
-                            if (isEn) "Continue without account (offline)" else "Kontynuuj bez konta (tryb offline)"
+                            if (isEn) "Continue without an account" else "Kontynuuj bez konta"
                         },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

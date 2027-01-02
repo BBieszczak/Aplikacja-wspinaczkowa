@@ -158,9 +158,9 @@ fun SettingsScreen(
             }
         }
 
-        // Sekcja: Konto w chmurze Firebase
+        // Sekcja: Konto
         item {
-            SettingsGroup(title = if (isEn) "Account & Cloud Sync" else "Konto i chmura") {
+            SettingsGroup(title = if (isEn) "Account" else "Konto") {
                 if (cloudUser == null) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -178,15 +178,15 @@ fun SettingsScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (isEn) "Offline mode (not signed in)" else "Tryb offline (niezalogowany)",
+                                    text = if (isEn) "Not signed in" else "Nie jesteś zalogowany",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = if (isEn) {
-                                        "Sign in with Google or email to back up your climbs in the cloud and restore them on any phone."
+                                        "Sign in to sync your climbs and projects across devices."
                                     } else {
-                                        "Zaloguj się przez Google lub e-mail, aby Twoje drogi i projekty zapisywały się automatycznie w chmurze."
+                                        "Zaloguj się, aby synchronizować drogi i projekty między urządzeniami."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -198,16 +198,16 @@ fun SettingsScreen(
                             shape = CircleShape,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(if (isEn) "Sign in or create cloud account" else "Zaloguj się lub załóż konto w chmurze")
+                            Text(if (isEn) "Sign in or create account" else "Zaloguj się lub utwórz konto")
                         }
                     }
                 } else {
                     val syncSummary = when (cloudSyncStatus.phase) {
-                        CloudSyncPhase.SYNCING -> if (isEn) "Syncing with cloud..." else "Synchronizacja z chmurą..."
-                        CloudSyncPhase.SYNCED -> if (isEn) "Synced automatically to cloud" else "Dane zsynchronizowane z chmurą"
+                        CloudSyncPhase.SYNCING -> if (isEn) "Syncing..." else "Synchronizacja..."
+                        CloudSyncPhase.SYNCED -> if (isEn) "Synced" else "Zsynchronizowano"
                         CloudSyncPhase.ERROR -> cloudSyncStatus.errorMessage
-                            ?: if (isEn) "Sync error — tap below to retry" else "Błąd synchronizacji — spróbuj ponownie"
-                        CloudSyncPhase.IDLE -> if (isEn) "Cloud backup active" else "Chmura aktywna"
+                            ?: if (isEn) "Sync failed — try again" else "Błąd synchronizacji — spróbuj ponownie"
+                        CloudSyncPhase.IDLE -> if (isEn) "Sync enabled" else "Synchronizacja włączona"
                     }
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -244,14 +244,14 @@ fun SettingsScreen(
                     HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
                     SettingsRowItem(
                         icon = Icons.Outlined.CloudUpload,
-                        label = if (isEn) "Save to cloud now" else "Zapisz w chmurze teraz",
+                        label = if (isEn) "Sync now" else "Zapisz teraz",
                         value = "",
                         onClick = onSyncCloudNow,
                     )
                     HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
                     SettingsRowItem(
                         icon = Icons.Outlined.CloudDownload,
-                        label = if (isEn) "Reload account data from cloud" else "Wczytaj dane konta z chmury",
+                        label = if (isEn) "Refresh data" else "Odśwież dane",
                         value = "",
                         onClick = onReloadFromCloud,
                     )
@@ -833,13 +833,13 @@ fun SettingsScreen(
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
-            title = { Text(if (isEn) "Sign out of cloud account?" else "Wylogować się z konta?") },
+            title = { Text(if (isEn) "Sign out?" else "Wylogować się?") },
             text = {
                 Text(
                     if (isEn) {
-                        "Your climbs remain safely stored in the cloud and will load again whenever you sign back in."
+                        "Your data stays saved on your account and will be ready when you sign back in."
                     } else {
-                        "Twoje dane pozostają bezpiecznie zapisane w chmurze i wczytają się automatycznie po ponownym zalogowaniu."
+                        "Twoje dane pozostaną zapisane na koncie i wrócą po ponownym zalogowaniu."
                     },
                 )
             },
