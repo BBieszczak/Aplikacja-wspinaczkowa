@@ -147,6 +147,7 @@ fun ClimbingApp(
     initialOnboardingStep: Int = 0,
     initialProfileCategory: ClimbingCategory? = null,
     initialPreferredSkillScale: GradeScale? = null,
+    initialEmptyState: Boolean = false,
     cragsOverride: List<CragRegion>? = null,
 ) {
     val context = LocalContext.current
@@ -185,12 +186,33 @@ fun ClimbingApp(
     val savedBackup = remember(cragsOverride) {
         if (cragsOverride == null) LocalAppDataStore.load(context) else null
     }
-    var entries by remember { mutableStateOf(savedBackup?.entries ?: SampleData.initialEntries) }
-    var projects by remember { mutableStateOf(savedBackup?.projects ?: SampleData.initialProjects) }
+    // Nowy użytkownik na prawdziwym urządzeniu (brak zapisu) startuje z czystym kontem;
+    // @Preview (cragsOverride != null) używa danych pokazowych chyba że initialEmptyState == true.
+    val startEmpty = savedBackup == null && (cragsOverride == null || initialEmptyState)
+    var entries by remember {
+        mutableStateOf(
+            when {
+                savedBackup != null -> savedBackup.entries
+                startEmpty -> emptyList()
+                else -> SampleData.initialEntries
+            },
+        )
+    }
+    var projects by remember {
+        mutableStateOf(
+            when {
+                savedBackup != null -> savedBackup.projects
+                startEmpty -> emptyList()
+                else -> SampleData.initialProjects
+            },
+        )
+    }
     var skills by remember {
         mutableStateOf(
             if (savedBackup != null) {
                 SampleData.initialSkills.map { it.copy(mastered = it.id in savedBackup.masteredSkillIds) }
+            } else if (startEmpty) {
+                SampleData.initialSkills.map { it.copy(mastered = false) }
             } else {
                 SampleData.initialSkills
             },
@@ -213,11 +235,19 @@ fun ClimbingApp(
         }
     }
 
-    val dynamicRopeAnalytics = remember(entries) {
-        AnalyticsCalculator.compute(ClimbingCategory.ROPE, entries, SampleData.ropeAnalytics)
+    val dynamicRopeAnalytics = remember(entries, localPrefs.language) {
+        AnalyticsCalculator.computeFromEntries(
+            category = ClimbingCategory.ROPE,
+            entries = entries,
+            isEn = localPrefs.language == AppLanguage.EN,
+        )
     }
-    val dynamicBoulderAnalytics = remember(entries) {
-        AnalyticsCalculator.compute(ClimbingCategory.BOULDER, entries, SampleData.boulderAnalytics)
+    val dynamicBoulderAnalytics = remember(entries, localPrefs.language) {
+        AnalyticsCalculator.computeFromEntries(
+            category = ClimbingCategory.BOULDER,
+            entries = entries,
+            isEn = localPrefs.language == AppLanguage.EN,
+        )
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -471,6 +501,47 @@ fun ClimbingApp(
                     },
                     onImportBackupJson = {
                         importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    },
+                    onLoadDemoData = {
+                        entries = SampleData.initialEntries
+                        projects = SampleData.initialProjects
+                        skills = SampleData.initialSkills
+                        val ropeDemo = SampleData.initialEntries.count { it.category == ClimbingCategory.ROPE }
+                        val boulderDemo = SampleData.initialEntries.count { it.category == ClimbingCategory.BOULDER }
+                        updatePrefs(
+                            localPrefs.copy(
+                                seasonGoalRopeCompleted = ropeDemo,
+                                seasonGoalBoulderCompleted = boulderDemo,
+                            ),
+                        )
+                        scope.launch {
+                            val msg = if (localPrefs.language == AppLanguage.EN) {
+                                "Loaded demo data (${SampleData.initialEntries.size} climbs, ${SampleData.initialProjects.size} projects)"
+                            } else {
+                                "Wczytano dane przykładowe (${SampleData.initialEntries.size} dróg, ${SampleData.initialProjects.size} proj.)"
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    },
+                    onClearAllData = {
+                        entries = emptyList()
+                        projects = emptyList()
+                        skills = skills.map { it.copy(mastered = false) }
+                        warmupDoneIds = emptySet()
+                        updatePrefs(
+                            localPrefs.copy(
+                                seasonGoalRopeCompleted = 0,
+                                seasonGoalBoulderCompleted = 0,
+                            ),
+                        )
+                        scope.launch {
+                            val msg = if (localPrefs.language == AppLanguage.EN) {
+                                "All logged data cleared"
+                            } else {
+                                "Wyczyszczono wszystkie zapisane dane"
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
                     },
                     onRerunOnboarding = {
                         onboardingStartStep = 0

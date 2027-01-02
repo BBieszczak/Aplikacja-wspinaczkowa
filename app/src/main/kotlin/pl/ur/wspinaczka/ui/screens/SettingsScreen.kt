@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Landscape
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.outlined.UploadFile
@@ -75,6 +77,8 @@ fun SettingsScreen(
     onUpdatePreferences: (UserPreferences) -> Unit,
     onExportBackupJson: () -> Unit = {},
     onImportBackupJson: () -> Unit = {},
+    onLoadDemoData: () -> Unit = {},
+    onClearAllData: () -> Unit = {},
     onRerunOnboarding: () -> Unit,
     onResetDefaults: () -> Unit,
     modifier: Modifier = Modifier,
@@ -87,6 +91,7 @@ fun SettingsScreen(
     var showLevelDialog by remember { mutableStateOf(false) }
     var editGoalCategory by remember { mutableStateOf<ClimbingCategory?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showClearDataDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -420,6 +425,35 @@ fun SettingsScreen(
                     value = if (isEn) "Restore" else "Przywróć",
                     onClick = onImportBackupJson,
                 )
+                HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                SettingsRowItem(
+                    icon = Icons.Outlined.Science,
+                    label = if (isEn) "Load demo data" else "Wczytaj dane przykładowe",
+                    value = if (isEn) "Preview" else "Demo",
+                    onClick = onLoadDemoData,
+                )
+                HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showClearDataDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = if (isEn) "Clear all logged data" else "Wyczyść wszystkie wpisy",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -602,6 +636,38 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { editGoalCategory = null }) {
+                    Text(if (isEn) "Cancel" else "Anuluj")
+                }
+            },
+        )
+    }
+
+    if (showClearDataDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDataDialog = false },
+            title = { Text(if (isEn) "Clear all logged data?" else "Wyczyścić wszystkie wpisy?") },
+            text = {
+                Text(
+                    if (isEn) {
+                        "This removes all routes, projects, and warm-up progress. Your settings stay intact."
+                    } else {
+                        "Usunie to wszystkie zapisane drogi, projekty i postęp rozgrzewki. Twoje ustawienia pozostaną bez zmian."
+                    },
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = CircleShape,
+                    onClick = {
+                        onClearAllData()
+                        showClearDataDialog = false
+                    },
+                ) {
+                    Text(if (isEn) "Clear" else "Wyczyść")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDataDialog = false }) {
                     Text(if (isEn) "Cancel" else "Anuluj")
                 }
             },
