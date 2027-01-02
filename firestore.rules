@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (must match Firebase Auth UID: request.auth.uid)
+// Purpose: Private per-user cloud backup snapshot for Aplikacja-wspinaczkowa.
+// Fields:
+//   - uid: string (required, immutable, 1..128 chars, must equal userId) - Owner Firebase Auth UID
+//   - email: string (optional, 0..320 chars) - Owner email metadata (PII; owner-only access)
+//   - displayName: string (optional, 0..120 chars) - Climber display name metadata
+//   - version: int (required, 1..100) - Backup schema version
+//   - updatedAtMillis: int (required, > 0) - Epoch timestamp in milliseconds of backup snapshot
+//   - entriesCount: int (required, 0..50000) - Number of logged climb entries in backup
+//   - projectsCount: int (required, 0..10000) - Number of project routes in backup
+//   - payloadJson: string (required, 2..900000 chars) - Serialized JSON backup payload
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return 'uid' in request.resource.data &&
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return 'uid' in request.resource.data &&
+             'uid' in resource.data &&
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserBackup(data, userId) {
+      let allowedKeys = [
+        'uid',
+        'email',
+        'displayName',
+        'version',
+        'updatedAtMillis',
+        'entriesCount',
+        'projectsCount',
+        'payloadJson'
+      ];
+      let requiredKeys = [
+        'uid',
+        'version',
+        'updatedAtMillis',
+        'entriesCount',
+        'projectsCount',
+        'payloadJson'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+             hasRequiredFields(data, requiredKeys) &&
+             data.uid is string &&
+             data.uid == userId &&
+             data.uid.size() >= 1 &&
+             data.uid.size() <= 128 &&
+             data.version is int &&
+             data.version >= 1 &&
+             data.version <= 100 &&
+             data.updatedAtMillis is int &&
+             data.updatedAtMillis > 0 &&
+             data.entriesCount is int &&
+             data.entriesCount >= 0 &&
+             data.entriesCount <= 50000 &&
+             data.projectsCount is int &&
+             data.projectsCount >= 0 &&
+             data.projectsCount <= 10000 &&
+             data.payloadJson is string &&
+             data.payloadJson.size() >= 2 &&
+             data.payloadJson.size() <= 900000 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 320)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private per-user cloud backup document
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                    uidUnchanged() &&
+                    isValidUserBackup(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+                    uidNotModified() &&
+                    isValidUserBackup(request.resource.data, userId);
+
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

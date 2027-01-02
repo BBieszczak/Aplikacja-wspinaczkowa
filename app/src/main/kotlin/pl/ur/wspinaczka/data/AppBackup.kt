@@ -105,8 +105,10 @@ object AppBackupCodec {
         put("measurementUnit", p.measurementUnit.name)
         put("showBeginnerStyleHints", p.showBeginnerStyleHints)
         put("seasonGoalRopeCount", p.seasonGoalRopeCount)
+        put("seasonGoalRopeCompleted", p.seasonGoalRopeCompleted)
         put("seasonGoalRopeGrade", p.seasonGoalRopeGrade)
         put("seasonGoalBoulderCount", p.seasonGoalBoulderCount)
+        put("seasonGoalBoulderCompleted", p.seasonGoalBoulderCompleted)
         put("seasonGoalBoulderGrade", p.seasonGoalBoulderGrade)
     }
 
@@ -123,8 +125,10 @@ object AppBackupCodec {
         measurementUnit = enumOrDefault(o.optString("measurementUnit"), MeasurementUnit.METRIC),
         showBeginnerStyleHints = o.optBoolean("showBeginnerStyleHints", true),
         seasonGoalRopeCount = o.optInt("seasonGoalRopeCount", 50).coerceAtLeast(5),
+        seasonGoalRopeCompleted = o.optInt("seasonGoalRopeCompleted", 0).coerceAtLeast(0),
         seasonGoalRopeGrade = o.optString("seasonGoalRopeGrade", "VI.4"),
         seasonGoalBoulderCount = o.optInt("seasonGoalBoulderCount", 80).coerceAtLeast(5),
+        seasonGoalBoulderCompleted = o.optInt("seasonGoalBoulderCompleted", 0).coerceAtLeast(0),
         seasonGoalBoulderGrade = o.optString("seasonGoalBoulderGrade", "7A"),
     )
 

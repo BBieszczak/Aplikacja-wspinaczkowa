@@ -11,6 +11,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.CloudSyncPhase
+import pl.ur.wspinaczka.data.CloudSyncStatus
+import pl.ur.wspinaczka.data.CloudUser
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.ScaleConverter
@@ -444,6 +447,7 @@ fun ProfileEmptyPreview() {
             onToggleTheme = {},
             userPreferences = UserPreferences(
                 onboardingCompleted = true,
+                authSkippedOffline = true,
                 language = AppLanguage.EN,
                 displayName = "Alex Taylor",
                 seasonGoalRopeCompleted = 0,
@@ -451,6 +455,57 @@ fun ProfileEmptyPreview() {
             ),
             initialProfileOpen = true,
             initialEmptyState = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Logowanie Chmura · Apple Light", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun AuthScreenLightPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            initialShowAuth = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Logowanie Chmura · Apple Dark", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun AuthScreenDarkPreview() {
+    WspinaczkaTheme(darkTheme = true, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = true,
+            onToggleTheme = {},
+            initialShowAuth = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Ustawienia · Konto Zalogowane", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun SettingsSignedInPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                authSkippedOffline = false,
+                displayName = "Bartek",
+                homeRegion = "Jura Krakowsko-Częstochowska",
+            ),
+            initialSettingsOpen = true,
+            initialCloudUser = CloudUser(
+                uid = "demo_uid_123",
+                email = "bartek54687@gmail.com",
+                displayName = "Bartek",
+                providerId = "google.com",
+            ),
             cragsOverride = SampleData.fallbackCrags,
         )
     }

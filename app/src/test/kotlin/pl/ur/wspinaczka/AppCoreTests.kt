@@ -4,11 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.ur.wspinaczka.data.AnalyticsCalculator
+import pl.ur.wspinaczka.data.AppBackupPayload
 import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimberLevel
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.CloudAccountRepository
+import pl.ur.wspinaczka.data.CloudUser
 import pl.ur.wspinaczka.data.DateFormatter
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
@@ -203,5 +206,50 @@ class AppCoreTests {
         assertEquals(3, result.trendPoints.count { !it.isPrediction })
         assertEquals(2, result.trendPoints.count { it.isPrediction })
         assertEquals(67, result.osFlashRatePercent) // 2 of 3 are OS/FL
+    }
+
+    @Test
+    fun cloudAccountRepository_firestoreDocumentRoundTripMatchesSecurityRulesSchema() {
+        val user = CloudUser(
+            uid = "uid_abc_123",
+            email = "climber@example.com",
+            displayName = "Bartek",
+            providerId = "google.com",
+        )
+        val payload = AppBackupPayload(
+            preferences = UserPreferences(
+                onboardingCompleted = true,
+                displayName = "Bartek",
+                seasonGoalRopeCompleted = 4,
+                seasonGoalBoulderCompleted = 2,
+            ),
+            entries = SampleData.initialEntries,
+            projects = SampleData.initialProjects,
+            customCrags = emptyList(),
+            masteredSkillIds = setOf("s1", "s2"),
+            warmupDoneIds = setOf("w1"),
+        )
+        val docMap = CloudAccountRepository.buildFirestoreDocumentMap(
+            user = user,
+            payload = payload,
+            nowMillis = 1_800_000_000_000L,
+        )
+
+        val allowedKeys = setOf(
+            "uid", "email", "displayName", "version",
+            "updatedAtMillis", "entriesCount", "projectsCount", "payloadJson",
+        )
+        assertEquals(allowedKeys, docMap.keys)
+        assertEquals("uid_abc_123", docMap["uid"])
+        assertEquals(SampleData.initialEntries.size, docMap["entriesCount"])
+        assertEquals(SampleData.initialProjects.size, docMap["projectsCount"])
+
+        val restored = CloudAccountRepository.parseFirestoreDocumentMap(docMap).getOrThrow()
+        assertEquals("uid_abc_123", restored.uid)
+        assertEquals(1_800_000_000_000L, restored.updatedAtMillis)
+        assertEquals(SampleData.initialEntries.size, restored.payload.entries.size)
+        assertEquals(SampleData.initialProjects.size, restored.payload.projects.size)
+        assertEquals(4, restored.payload.preferences.seasonGoalRopeCompleted)
+        assertEquals(setOf("s1", "s2"), restored.payload.masteredSkillIds)
     }
 }

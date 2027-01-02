@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.ur.wspinaczka.data.AnalyticsCalculator
 import pl.ur.wspinaczka.data.AppBackupCodec
@@ -87,6 +88,10 @@ import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.CloudAccountRepository
+import pl.ur.wspinaczka.data.CloudSyncPhase
+import pl.ur.wspinaczka.data.CloudSyncStatus
+import pl.ur.wspinaczka.data.CloudUser
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
@@ -99,6 +104,7 @@ import pl.ur.wspinaczka.data.UserPreferences
 import pl.ur.wspinaczka.data.chromeStringsFor
 import pl.ur.wspinaczka.ui.components.QuickLogBottomSheet
 import pl.ur.wspinaczka.ui.screens.AddProjectBottomSheet
+import pl.ur.wspinaczka.ui.screens.AuthScreen
 import pl.ur.wspinaczka.ui.screens.ConverterScreen
 import pl.ur.wspinaczka.ui.screens.OnboardingScreen
 import pl.ur.wspinaczka.ui.screens.ProfilePredictionScreen
@@ -137,12 +143,14 @@ enum class AppTab(
 fun ClimbingApp(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
-    userPreferences: UserPreferences = UserPreferences(onboardingCompleted = true),
+    userPreferences: UserPreferences = UserPreferences(onboardingCompleted = true, authSkippedOffline = true),
     onUpdatePreferences: (UserPreferences) -> Unit = {},
     onResetPreferences: () -> Unit = {},
     initialTab: AppTab = AppTab.ROUTES,
     initialProfileOpen: Boolean = false,
     initialSettingsOpen: Boolean = false,
+    initialShowAuth: Boolean? = null,
+    initialCloudUser: CloudUser? = null,
     initialShowOnboarding: Boolean? = null,
     initialOnboardingStep: Int = 0,
     initialProfileCategory: ClimbingCategory? = null,
@@ -160,6 +168,24 @@ fun ClimbingApp(
         localPrefs = updated
         onUpdatePreferences(updated)
     }
+
+    var cloudUser by remember(cragsOverride, initialCloudUser) {
+        mutableStateOf(
+            if (cragsOverride != null) initialCloudUser
+            else CloudAccountRepository.currentUser(context),
+        )
+    }
+    var cloudSyncStatus by remember { mutableStateOf(CloudSyncStatus()) }
+    var hydratedUid by remember { mutableStateOf<String?>(null) }
+    var showAuthScreen by remember(initialShowAuth) {
+        mutableStateOf(
+            initialShowAuth ?: (cragsOverride == null && cloudUser == null && !userPreferences.authSkippedOffline),
+        )
+    }
+    var authOpenedFromSettings by remember { mutableStateOf(false) }
+    var isAuthBusy by remember { mutableStateOf(false) }
+    var authErrorMessage by remember { mutableStateOf<String?>(null) }
+    var authInfoMessage by remember { mutableStateOf<String?>(null) }
 
     var showOnboarding by remember(initialShowOnboarding, userPreferences.onboardingCompleted) {
         mutableStateOf(initialShowOnboarding ?: !userPreferences.onboardingCompleted)
@@ -253,6 +279,225 @@ fun ClimbingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    val buildCurrentPayload: () -> AppBackupPayload = {
+        AppBackupPayload(
+            preferences = localPrefs,
+            entries = entries,
+            projects = projects,
+            customCrags = crags.filter { it.isCustom },
+            masteredSkillIds = skills.filter { it.mastered }.mapTo(mutableSetOf()) { it.id },
+            warmupDoneIds = warmupDoneIds,
+        )
+    }
+
+    val applyRemoteBackup: (AppBackupPayload, CloudUser) -> Unit = { remotePayload, user ->
+        entries = remotePayload.entries
+        projects = remotePayload.projects
+        val builtInCrags = crags.filterNot { it.isCustom }
+        val builtInIds = builtInCrags.mapTo(mutableSetOf()) { it.id }
+        crags = remotePayload.customCrags.filterNot { it.id in builtInIds } + builtInCrags
+        skills = SampleData.initialSkills.map { item ->
+            item.copy(mastered = item.id in remotePayload.masteredSkillIds)
+        }
+        warmupDoneIds = remotePayload.warmupDoneIds
+        val mergedPrefs = remotePayload.preferences.copy(
+            onboardingCompleted = true,
+            authSkippedOffline = false,
+            lastSignedInUid = user.uid,
+            displayName = remotePayload.preferences.displayName.ifBlank { user.displayName },
+        )
+        updatePrefs(mergedPrefs)
+        profileCategory = mergedPrefs.defaultCategory
+        preferredSkillScale = mergedPrefs.preferredDefaultScale
+        showOnboarding = false
+    }
+
+    // Subskrypcja stanu uwierzytelnienia Firebase (poza @Preview)
+    LaunchedEffect(cragsOverride) {
+        if (cragsOverride == null) {
+            CloudAccountRepository.observeAuthState(context).collect { observed ->
+                cloudUser = observed
+                if (observed == null) {
+                    hydratedUid = null
+                }
+            }
+        }
+    }
+
+    // Automatyczne pobranie danych przypisanych do zalogowanego konta przy starcie aplikacji
+    LaunchedEffect(cloudUser?.uid, cragsOverride) {
+        val activeUser = cloudUser
+        if (cragsOverride == null && activeUser != null && hydratedUid != activeUser.uid && !isAuthBusy) {
+            val isEn = localPrefs.language == AppLanguage.EN
+            cloudSyncStatus = CloudSyncStatus(phase = CloudSyncPhase.SYNCING)
+            val fetchRes = CloudAccountRepository.fetchUserBackup(activeUser.uid, isEn)
+            fetchRes.onSuccess { snapshot ->
+                if (snapshot != null) {
+                    applyRemoteBackup(snapshot.payload, activeUser)
+                    cloudSyncStatus = CloudSyncStatus(
+                        phase = CloudSyncPhase.SYNCED,
+                        lastSyncedAtMillis = snapshot.updatedAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                    )
+                } else {
+                    val switchedAccount = localPrefs.lastSignedInUid.isNotBlank() &&
+                        localPrefs.lastSignedInUid != activeUser.uid
+                    if (switchedAccount) {
+                        entries = emptyList()
+                        projects = emptyList()
+                        crags = crags.filterNot { it.isCustom }
+                        skills = skills.map { it.copy(mastered = false) }
+                        warmupDoneIds = emptySet()
+                        val freshPrefs = UserPreferences(
+                            onboardingCompleted = false,
+                            authSkippedOffline = false,
+                            lastSignedInUid = activeUser.uid,
+                            displayName = activeUser.displayName,
+                            language = localPrefs.language,
+                            themeMode = localPrefs.themeMode,
+                        )
+                        updatePrefs(freshPrefs)
+                        showOnboarding = true
+                    } else {
+                        val upgradedPrefs = localPrefs.copy(
+                            authSkippedOffline = false,
+                            lastSignedInUid = activeUser.uid,
+                            displayName = localPrefs.displayName.ifBlank { activeUser.displayName },
+                        )
+                        updatePrefs(upgradedPrefs)
+                    }
+                    val initialSave = CloudAccountRepository.saveUserBackup(
+                        user = activeUser,
+                        payload = AppBackupPayload(
+                            preferences = localPrefs,
+                            entries = entries,
+                            projects = projects,
+                            customCrags = crags.filter { it.isCustom },
+                            masteredSkillIds = skills.filter { it.mastered }.mapTo(mutableSetOf()) { it.id },
+                            warmupDoneIds = warmupDoneIds,
+                        ),
+                        isEn = isEn,
+                    )
+                    cloudSyncStatus = initialSave.fold(
+                        onSuccess = { ts -> CloudSyncStatus(CloudSyncPhase.SYNCED, ts) },
+                        onFailure = { err -> CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage) },
+                    )
+                }
+                hydratedUid = activeUser.uid
+            }.onFailure { err ->
+                cloudSyncStatus = CloudSyncStatus(
+                    phase = CloudSyncPhase.ERROR,
+                    errorMessage = err.localizedMessage,
+                )
+            }
+        }
+    }
+
+    // Automatyczny zapis w chmurze Cloud Firestore przy każdej zmianie danych zalogowanego użytkownika
+    LaunchedEffect(entries, projects, crags, skills, warmupDoneIds, localPrefs, cloudUser?.uid, hydratedUid) {
+        val activeUser = cloudUser
+        if (cragsOverride == null && activeUser != null && hydratedUid == activeUser.uid && !isAuthBusy) {
+            delay(700L)
+            cloudSyncStatus = cloudSyncStatus.copy(phase = CloudSyncPhase.SYNCING, errorMessage = null)
+            val saveRes = CloudAccountRepository.saveUserBackup(
+                user = activeUser,
+                payload = buildCurrentPayload(),
+                isEn = localPrefs.language == AppLanguage.EN,
+            )
+            cloudSyncStatus = saveRes.fold(
+                onSuccess = { ts -> CloudSyncStatus(CloudSyncPhase.SYNCED, ts) },
+                onFailure = { err -> CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage) },
+            )
+        }
+    }
+
+    val handlePostLoginHydration: suspend (CloudUser, Boolean) -> Unit = { signedInUser, isNewAccount ->
+        val isEn = localPrefs.language == AppLanguage.EN
+        cloudUser = signedInUser
+        cloudSyncStatus = CloudSyncStatus(phase = CloudSyncPhase.SYNCING)
+        val fetchRes = CloudAccountRepository.fetchUserBackup(signedInUser.uid, isEn)
+        fetchRes.onSuccess { snapshot ->
+            if (snapshot != null) {
+                applyRemoteBackup(snapshot.payload, signedInUser)
+                hydratedUid = signedInUser.uid
+                cloudSyncStatus = CloudSyncStatus(
+                    phase = CloudSyncPhase.SYNCED,
+                    lastSyncedAtMillis = snapshot.updatedAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                )
+                showAuthScreen = false
+                authOpenedFromSettings = false
+                val msg = if (isEn) {
+                    "Signed in as ${signedInUser.email.ifBlank { signedInUser.displayName }} — loaded ${snapshot.payload.entries.size} climbs & ${snapshot.payload.projects.size} projects"
+                } else {
+                    "Zalogowano (${signedInUser.email.ifBlank { signedInUser.displayName }}) — wczytano ${snapshot.payload.entries.size} dróg i ${snapshot.payload.projects.size} proj."
+                }
+                scope.launch { snackbarHostState.showSnackbar(msg) }
+            } else {
+                val switchedFromOtherAccount = localPrefs.lastSignedInUid.isNotBlank() &&
+                    localPrefs.lastSignedInUid != signedInUser.uid
+                val targetEntries = if (switchedFromOtherAccount) emptyList() else entries
+                val targetProjects = if (switchedFromOtherAccount) emptyList() else projects
+                val targetCrags = if (switchedFromOtherAccount) crags.filterNot { it.isCustom } else crags
+                val targetSkills = if (switchedFromOtherAccount) skills.map { it.copy(mastered = false) } else skills
+                val targetWarmup = if (switchedFromOtherAccount) emptySet() else warmupDoneIds
+                val targetPrefs = if (switchedFromOtherAccount) {
+                    UserPreferences(
+                        onboardingCompleted = false,
+                        authSkippedOffline = false,
+                        lastSignedInUid = signedInUser.uid,
+                        displayName = signedInUser.displayName,
+                        language = localPrefs.language,
+                        themeMode = localPrefs.themeMode,
+                    )
+                } else {
+                    localPrefs.copy(
+                        authSkippedOffline = false,
+                        lastSignedInUid = signedInUser.uid,
+                        displayName = localPrefs.displayName.ifBlank { signedInUser.displayName },
+                    )
+                }
+                entries = targetEntries
+                projects = targetProjects
+                crags = targetCrags
+                skills = targetSkills
+                warmupDoneIds = targetWarmup
+                updatePrefs(targetPrefs)
+                if (!targetPrefs.onboardingCompleted) {
+                    onboardingStartStep = 0
+                    showOnboarding = true
+                }
+                val initialPayload = AppBackupPayload(
+                    preferences = targetPrefs,
+                    entries = targetEntries,
+                    projects = targetProjects,
+                    customCrags = targetCrags.filter { it.isCustom },
+                    masteredSkillIds = targetSkills.filter { it.mastered }.mapTo(mutableSetOf()) { it.id },
+                    warmupDoneIds = targetWarmup,
+                )
+                val saveRes = CloudAccountRepository.saveUserBackup(signedInUser, initialPayload, isEn)
+                hydratedUid = signedInUser.uid
+                cloudSyncStatus = saveRes.fold(
+                    onSuccess = { ts -> CloudSyncStatus(CloudSyncPhase.SYNCED, ts) },
+                    onFailure = { err -> CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage) },
+                )
+                showAuthScreen = false
+                authOpenedFromSettings = false
+                val msg = if (isNewAccount) {
+                    if (isEn) "Cloud account created for ${signedInUser.email}" else "Utworzono konto w chmurze (${signedInUser.email})"
+                } else {
+                    if (isEn) "Signed in — cloud sync active" else "Zalogowano — synchronizacja z chmurą aktywna"
+                }
+                scope.launch { snackbarHostState.showSnackbar(msg) }
+            }
+        }.onFailure { err ->
+            cloudSyncStatus = CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage)
+            showAuthScreen = false
+            authOpenedFromSettings = false
+            scope.launch {
+                snackbarHostState.showSnackbar(err.localizedMessage ?: "Cloud sync error")
+            }
+        }
+    }
+
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -313,8 +558,12 @@ fun ClimbingApp(
         }
     }
 
-    BackHandler(enabled = showQuickLogSheet || showAddProjectSheet || isProfileOpen || isSettingsOpen) {
+    BackHandler(enabled = (showAuthScreen && authOpenedFromSettings) || showQuickLogSheet || showAddProjectSheet || isProfileOpen || isSettingsOpen) {
         when {
+            showAuthScreen && authOpenedFromSettings -> {
+                showAuthScreen = false
+                authOpenedFromSettings = false
+            }
             showQuickLogSheet -> showQuickLogSheet = false
             showAddProjectSheet -> showAddProjectSheet = false
             isSettingsOpen -> isSettingsOpen = false
@@ -326,7 +575,98 @@ fun ClimbingApp(
         LocalAppLanguage provides localPrefs.language,
         LocalMeasurementUnit provides localPrefs.measurementUnit,
     ) {
-    if (showOnboarding) {
+    if (showAuthScreen) {
+        AuthScreen(
+            language = localPrefs.language,
+            onToggleLanguage = { newLang ->
+                updatePrefs(localPrefs.copy(language = newLang))
+            },
+            isBusy = isAuthBusy,
+            errorMessage = authErrorMessage,
+            infoMessage = authInfoMessage,
+            isModalFromSettings = authOpenedFromSettings,
+            onSignInEmail = { email, password ->
+                authErrorMessage = null
+                authInfoMessage = null
+                isAuthBusy = true
+                scope.launch {
+                    val res = CloudAccountRepository.signInWithEmail(
+                        email = email,
+                        password = password,
+                        isEn = localPrefs.language == AppLanguage.EN,
+                    )
+                    res.onSuccess { user ->
+                        handlePostLoginHydration(user, false)
+                    }.onFailure { err ->
+                        authErrorMessage = err.localizedMessage
+                    }
+                    isAuthBusy = false
+                }
+            },
+            onSignUpEmail = { email, password, displayName ->
+                authErrorMessage = null
+                authInfoMessage = null
+                isAuthBusy = true
+                scope.launch {
+                    val res = CloudAccountRepository.signUpWithEmail(
+                        email = email,
+                        password = password,
+                        displayName = displayName,
+                        isEn = localPrefs.language == AppLanguage.EN,
+                    )
+                    res.onSuccess { user ->
+                        handlePostLoginHydration(user, true)
+                    }.onFailure { err ->
+                        authErrorMessage = err.localizedMessage
+                    }
+                    isAuthBusy = false
+                }
+            },
+            onSignInGoogle = {
+                authErrorMessage = null
+                authInfoMessage = null
+                isAuthBusy = true
+                scope.launch {
+                    val res = CloudAccountRepository.signInWithGoogle(
+                        activityContext = context,
+                        isEn = localPrefs.language == AppLanguage.EN,
+                    )
+                    res.onSuccess { user ->
+                        handlePostLoginHydration(user, false)
+                    }.onFailure { err ->
+                        authErrorMessage = err.localizedMessage
+                    }
+                    isAuthBusy = false
+                }
+            },
+            onResetPassword = { email ->
+                authErrorMessage = null
+                authInfoMessage = null
+                scope.launch {
+                    val isEn = localPrefs.language == AppLanguage.EN
+                    val res = CloudAccountRepository.sendPasswordReset(email, isEn)
+                    res.onSuccess {
+                        authInfoMessage = if (isEn) {
+                            "Password reset link sent to ${email.trim()}."
+                        } else {
+                            "Wysłano link do resetu hasła na adres ${email.trim()}."
+                        }
+                    }.onFailure { err ->
+                        authErrorMessage = err.localizedMessage
+                    }
+                }
+            },
+            onContinueOffline = {
+                authErrorMessage = null
+                authInfoMessage = null
+                if (!authOpenedFromSettings) {
+                    updatePrefs(localPrefs.copy(authSkippedOffline = true))
+                }
+                authOpenedFromSettings = false
+                showAuthScreen = false
+            },
+        )
+    } else if (showOnboarding) {
         OnboardingScreen(
             preferences = localPrefs,
             initialStep = onboardingStartStep,
@@ -496,6 +836,94 @@ fun ClimbingApp(
                 isSettingsOpen -> SettingsScreen(
                     preferences = localPrefs,
                     onUpdatePreferences = updatePrefs,
+                    cloudUser = cloudUser,
+                    cloudSyncStatus = cloudSyncStatus,
+                    onOpenSignIn = {
+                        authErrorMessage = null
+                        authInfoMessage = null
+                        authOpenedFromSettings = true
+                        showAuthScreen = true
+                    },
+                    onSyncCloudNow = {
+                        val activeUser = cloudUser
+                        if (activeUser != null) {
+                            scope.launch {
+                                val isEn = localPrefs.language == AppLanguage.EN
+                                cloudSyncStatus = cloudSyncStatus.copy(phase = CloudSyncPhase.SYNCING, errorMessage = null)
+                                val res = CloudAccountRepository.saveUserBackup(
+                                    user = activeUser,
+                                    payload = buildCurrentPayload(),
+                                    isEn = isEn,
+                                )
+                                res.onSuccess { ts ->
+                                    hydratedUid = activeUser.uid
+                                    cloudSyncStatus = CloudSyncStatus(CloudSyncPhase.SYNCED, ts)
+                                    val msg = if (isEn) "Saved ${entries.size} climbs to cloud" else "Zapisano ${entries.size} dróg w chmurze"
+                                    snackbarHostState.showSnackbar(msg)
+                                }.onFailure { err ->
+                                    cloudSyncStatus = CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage)
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "Sync failed")
+                                }
+                            }
+                        }
+                    },
+                    onReloadFromCloud = {
+                        val activeUser = cloudUser
+                        if (activeUser != null) {
+                            scope.launch {
+                                val isEn = localPrefs.language == AppLanguage.EN
+                                cloudSyncStatus = cloudSyncStatus.copy(phase = CloudSyncPhase.SYNCING, errorMessage = null)
+                                val res = CloudAccountRepository.fetchUserBackup(activeUser.uid, isEn)
+                                res.onSuccess { snapshot ->
+                                    if (snapshot != null) {
+                                        applyRemoteBackup(snapshot.payload, activeUser)
+                                        hydratedUid = activeUser.uid
+                                        cloudSyncStatus = CloudSyncStatus(
+                                            phase = CloudSyncPhase.SYNCED,
+                                            lastSyncedAtMillis = snapshot.updatedAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                                        )
+                                        val msg = if (isEn) {
+                                            "Loaded ${snapshot.payload.entries.size} climbs & ${snapshot.payload.projects.size} projects from cloud"
+                                        } else {
+                                            "Wczytano z chmury: ${snapshot.payload.entries.size} dróg i ${snapshot.payload.projects.size} proj."
+                                        }
+                                        snackbarHostState.showSnackbar(msg)
+                                    } else {
+                                        cloudSyncStatus = CloudSyncStatus(CloudSyncPhase.SYNCED, System.currentTimeMillis())
+                                        val msg = if (isEn) "No cloud snapshot found yet" else "Brak zapisanych danych w chmurze dla tego konta"
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                }.onFailure { err ->
+                                    cloudSyncStatus = CloudSyncStatus(CloudSyncPhase.ERROR, errorMessage = err.localizedMessage)
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "Load failed")
+                                }
+                            }
+                        }
+                    },
+                    onSignOut = {
+                        scope.launch {
+                            hydratedUid = null
+                            CloudAccountRepository.signOut(context)
+                            cloudUser = null
+                            cloudSyncStatus = CloudSyncStatus()
+                            entries = emptyList()
+                            projects = emptyList()
+                            crags = crags.filterNot { it.isCustom }
+                            skills = skills.map { it.copy(mastered = false) }
+                            warmupDoneIds = emptySet()
+                            val signedOutPrefs = UserPreferences(
+                                onboardingCompleted = true,
+                                authSkippedOffline = false,
+                                lastSignedInUid = "",
+                                language = localPrefs.language,
+                                themeMode = localPrefs.themeMode,
+                            )
+                            updatePrefs(signedOutPrefs)
+                            isSettingsOpen = false
+                            authOpenedFromSettings = false
+                            showAuthScreen = true
+                        }
+                    },
                     onExportBackupJson = {
                         exportBackupLauncher.launch("wspinaczka_backup.json")
                     },

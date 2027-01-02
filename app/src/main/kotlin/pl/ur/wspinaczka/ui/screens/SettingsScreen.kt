@@ -19,8 +19,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Language
@@ -64,6 +70,9 @@ import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.AppLanguage
 import pl.ur.wspinaczka.data.ClimberLevel
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.CloudSyncPhase
+import pl.ur.wspinaczka.data.CloudSyncStatus
+import pl.ur.wspinaczka.data.CloudUser
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.MeasurementUnit
 import pl.ur.wspinaczka.data.PrimaryFocus
@@ -75,6 +84,12 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 fun SettingsScreen(
     preferences: UserPreferences,
     onUpdatePreferences: (UserPreferences) -> Unit,
+    cloudUser: CloudUser? = null,
+    cloudSyncStatus: CloudSyncStatus = CloudSyncStatus(),
+    onOpenSignIn: () -> Unit = {},
+    onSyncCloudNow: () -> Unit = {},
+    onReloadFromCloud: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onExportBackupJson: () -> Unit = {},
     onImportBackupJson: () -> Unit = {},
     onLoadDemoData: () -> Unit = {},
@@ -92,6 +107,7 @@ fun SettingsScreen(
     var editGoalCategory by remember { mutableStateOf<ClimbingCategory?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -138,6 +154,114 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+        }
+
+        // Sekcja: Konto w chmurze Firebase
+        item {
+            SettingsGroup(title = if (isEn) "Account & Cloud Sync" else "Konto i chmura") {
+                if (cloudUser == null) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isEn) "Offline mode (not signed in)" else "Tryb offline (niezalogowany)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (isEn) {
+                                        "Sign in with Google or email to back up your climbs in the cloud and restore them on any phone."
+                                    } else {
+                                        "Zaloguj się przez Google lub e-mail, aby Twoje drogi i projekty zapisywały się automatycznie w chmurze."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = onOpenSignIn,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (isEn) "Sign in or create cloud account" else "Zaloguj się lub załóż konto w chmurze")
+                        }
+                    }
+                } else {
+                    val syncSummary = when (cloudSyncStatus.phase) {
+                        CloudSyncPhase.SYNCING -> if (isEn) "Syncing with cloud..." else "Synchronizacja z chmurą..."
+                        CloudSyncPhase.SYNCED -> if (isEn) "Synced automatically to cloud" else "Dane zsynchronizowane z chmurą"
+                        CloudSyncPhase.ERROR -> cloudSyncStatus.errorMessage
+                            ?: if (isEn) "Sync error — tap below to retry" else "Błąd synchronizacji — spróbuj ponownie"
+                        CloudSyncPhase.IDLE -> if (isEn) "Cloud backup active" else "Chmura aktywna"
+                    }
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (cloudSyncStatus.phase == CloudSyncPhase.SYNCING) {
+                                Icons.Outlined.CloudSync
+                            } else {
+                                Icons.Outlined.CloudDone
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cloudUser.email.ifBlank { cloudUser.displayName.ifBlank { cloudUser.uid } },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "${cloudUser.providerBadgeLabel(isEn)} · $syncSummary",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (cloudSyncStatus.phase == CloudSyncPhase.ERROR) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                    SettingsRowItem(
+                        icon = Icons.Outlined.CloudUpload,
+                        label = if (isEn) "Save to cloud now" else "Zapisz w chmurze teraz",
+                        value = "",
+                        onClick = onSyncCloudNow,
+                    )
+                    HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                    SettingsRowItem(
+                        icon = Icons.Outlined.CloudDownload,
+                        label = if (isEn) "Reload account data from cloud" else "Wczytaj dane konta z chmury",
+                        value = "",
+                        onClick = onReloadFromCloud,
+                    )
+                    HorizontalDivider(thickness = 0.75.dp, color = semantic.hairline)
+                    SettingsRowItem(
+                        icon = Icons.AutoMirrored.Outlined.Logout,
+                        label = if (isEn) "Sign out" else "Wyloguj się",
+                        value = "",
+                        onClick = { showSignOutDialog = true },
+                    )
                 }
             }
         }
@@ -700,6 +824,38 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) {
+                    Text(if (isEn) "Cancel" else "Anuluj")
+                }
+            },
+        )
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = { Text(if (isEn) "Sign out of cloud account?" else "Wylogować się z konta?") },
+            text = {
+                Text(
+                    if (isEn) {
+                        "Your climbs remain safely stored in the cloud and will load again whenever you sign back in."
+                    } else {
+                        "Twoje dane pozostają bezpiecznie zapisane w chmurze i wczytają się automatycznie po ponownym zalogowaniu."
+                    },
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = CircleShape,
+                    onClick = {
+                        showSignOutDialog = false
+                        onSignOut()
+                    },
+                ) {
+                    Text(if (isEn) "Sign out" else "Wyloguj się")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
                     Text(if (isEn) "Cancel" else "Anuluj")
                 }
             },

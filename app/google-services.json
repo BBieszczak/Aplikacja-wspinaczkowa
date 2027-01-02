@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1642893532",
+    "project_id": "aplikacja-wspinaczkowa",
+    "storage_bucket": "aplikacja-wspinaczkowa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1642893532:android:2c84ca3df0cf38a1a62419",
+        "android_client_info": {
+          "package_name": "pl.ur.wspinaczka"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1642893532-me5l26mh7aosma1qantgs4e9isbibr34.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "pl.ur.wspinaczka",
+            "certificate_hash": "ae383bf0a4c3e470115537c05191e6c19a129eea"
+          }
+        },
+        {
+          "client_id": "1642893532-jn7uku030f6na38k34n0ps99icqh5tj0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvNzlFCWw56XXxFdF70D6U9pwyp1r5k7w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1642893532-jn7uku030f6na38k34n0ps99icqh5tj0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

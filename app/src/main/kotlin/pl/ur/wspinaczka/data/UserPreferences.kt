@@ -163,6 +163,8 @@ enum class MeasurementUnit {
 @Immutable
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
+    val authSkippedOffline: Boolean = false,
+    val lastSignedInUid: String = "",
     val displayName: String = "",
     val homeRegion: String = "",
     val language: AppLanguage = AppLanguage.PL,
@@ -174,10 +176,10 @@ data class UserPreferences(
     val measurementUnit: MeasurementUnit = MeasurementUnit.METRIC,
     val showBeginnerStyleHints: Boolean = true,
     val seasonGoalRopeCount: Int = 50,
-    val seasonGoalRopeCompleted: Int = 32,
+    val seasonGoalRopeCompleted: Int = 0,
     val seasonGoalRopeGrade: String = "VI.4",
     val seasonGoalBoulderCount: Int = 80,
-    val seasonGoalBoulderCompleted: Int = 54,
+    val seasonGoalBoulderCompleted: Int = 0,
     val seasonGoalBoulderGrade: String = "7A",
 ) {
     val effectiveDisplayName: String
@@ -219,6 +221,8 @@ data class UserPreferences(
 object UserPreferencesStore {
     private const val PREFS_NAME = "wspinaczka_user_prefs"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
+    private const val KEY_AUTH_SKIPPED_OFFLINE = "auth_skipped_offline"
+    private const val KEY_LAST_SIGNED_IN_UID = "last_signed_in_uid"
     private const val KEY_DISPLAY_NAME = "display_name"
     private const val KEY_HOME_REGION = "home_region"
     private const val KEY_LANGUAGE = "language"
@@ -249,6 +253,8 @@ object UserPreferencesStore {
 
         return UserPreferences(
             onboardingCompleted = sp.getBoolean(KEY_ONBOARDING_DONE, false),
+            authSkippedOffline = sp.getBoolean(KEY_AUTH_SKIPPED_OFFLINE, false),
+            lastSignedInUid = sp.getString(KEY_LAST_SIGNED_IN_UID, "") ?: "",
             displayName = sp.getString(KEY_DISPLAY_NAME, "") ?: "",
             homeRegion = sp.getString(KEY_HOME_REGION, "") ?: "",
             language = sp.getString(KEY_LANGUAGE, AppLanguage.PL.name)
@@ -265,10 +271,10 @@ object UserPreferencesStore {
                 ?.let { runCatching { MeasurementUnit.valueOf(it) }.getOrNull() } ?: MeasurementUnit.METRIC,
             showBeginnerStyleHints = sp.getBoolean(KEY_STYLE_HINTS, true),
             seasonGoalRopeCount = sp.getInt(KEY_GOAL_ROPE_COUNT, 50).coerceAtLeast(5),
-            seasonGoalRopeCompleted = sp.getInt(KEY_GOAL_ROPE_COMPLETED, 32).coerceAtLeast(0),
+            seasonGoalRopeCompleted = sp.getInt(KEY_GOAL_ROPE_COMPLETED, 0).coerceAtLeast(0),
             seasonGoalRopeGrade = sp.getString(KEY_GOAL_ROPE_GRADE, "VI.4") ?: "VI.4",
             seasonGoalBoulderCount = sp.getInt(KEY_GOAL_BOULDER_COUNT, 80).coerceAtLeast(5),
-            seasonGoalBoulderCompleted = sp.getInt(KEY_GOAL_BOULDER_COMPLETED, 54).coerceAtLeast(0),
+            seasonGoalBoulderCompleted = sp.getInt(KEY_GOAL_BOULDER_COMPLETED, 0).coerceAtLeast(0),
             seasonGoalBoulderGrade = sp.getString(KEY_GOAL_BOULDER_GRADE, "7A") ?: "7A",
         )
     }
@@ -277,6 +283,8 @@ object UserPreferencesStore {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         sp.edit()
             .putBoolean(KEY_ONBOARDING_DONE, prefs.onboardingCompleted)
+            .putBoolean(KEY_AUTH_SKIPPED_OFFLINE, prefs.authSkippedOffline)
+            .putString(KEY_LAST_SIGNED_IN_UID, prefs.lastSignedInUid)
             .putString(KEY_DISPLAY_NAME, prefs.displayName)
             .putString(KEY_HOME_REGION, prefs.homeRegion)
             .putString(KEY_LANGUAGE, prefs.language.name)
