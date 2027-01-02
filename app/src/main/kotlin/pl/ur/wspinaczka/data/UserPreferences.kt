@@ -174,8 +174,10 @@ data class UserPreferences(
     val measurementUnit: MeasurementUnit = MeasurementUnit.METRIC,
     val showBeginnerStyleHints: Boolean = true,
     val seasonGoalRopeCount: Int = 50,
+    val seasonGoalRopeCompleted: Int = 32,
     val seasonGoalRopeGrade: String = "VI.4",
     val seasonGoalBoulderCount: Int = 80,
+    val seasonGoalBoulderCompleted: Int = 54,
     val seasonGoalBoulderGrade: String = "7A",
 ) {
     val effectiveDisplayName: String
@@ -228,8 +230,10 @@ object UserPreferencesStore {
     private const val KEY_UNIT = "unit"
     private const val KEY_STYLE_HINTS = "style_hints"
     private const val KEY_GOAL_ROPE_COUNT = "goal_rope_count"
+    private const val KEY_GOAL_ROPE_COMPLETED = "goal_rope_completed"
     private const val KEY_GOAL_ROPE_GRADE = "goal_rope_grade"
     private const val KEY_GOAL_BOULDER_COUNT = "goal_boulder_count"
+    private const val KEY_GOAL_BOULDER_COMPLETED = "goal_boulder_completed"
     private const val KEY_GOAL_BOULDER_GRADE = "goal_boulder_grade"
 
     fun load(context: Context): UserPreferences {
@@ -261,8 +265,10 @@ object UserPreferencesStore {
                 ?.let { runCatching { MeasurementUnit.valueOf(it) }.getOrNull() } ?: MeasurementUnit.METRIC,
             showBeginnerStyleHints = sp.getBoolean(KEY_STYLE_HINTS, true),
             seasonGoalRopeCount = sp.getInt(KEY_GOAL_ROPE_COUNT, 50).coerceAtLeast(5),
+            seasonGoalRopeCompleted = sp.getInt(KEY_GOAL_ROPE_COMPLETED, 32).coerceAtLeast(0),
             seasonGoalRopeGrade = sp.getString(KEY_GOAL_ROPE_GRADE, "VI.4") ?: "VI.4",
             seasonGoalBoulderCount = sp.getInt(KEY_GOAL_BOULDER_COUNT, 80).coerceAtLeast(5),
+            seasonGoalBoulderCompleted = sp.getInt(KEY_GOAL_BOULDER_COMPLETED, 54).coerceAtLeast(0),
             seasonGoalBoulderGrade = sp.getString(KEY_GOAL_BOULDER_GRADE, "7A") ?: "7A",
         )
     }
@@ -282,8 +288,10 @@ object UserPreferencesStore {
             .putString(KEY_UNIT, prefs.measurementUnit.name)
             .putBoolean(KEY_STYLE_HINTS, prefs.showBeginnerStyleHints)
             .putInt(KEY_GOAL_ROPE_COUNT, prefs.seasonGoalRopeCount)
+            .putInt(KEY_GOAL_ROPE_COMPLETED, prefs.seasonGoalRopeCompleted)
             .putString(KEY_GOAL_ROPE_GRADE, prefs.seasonGoalRopeGrade)
             .putInt(KEY_GOAL_BOULDER_COUNT, prefs.seasonGoalBoulderCount)
+            .putInt(KEY_GOAL_BOULDER_COMPLETED, prefs.seasonGoalBoulderCompleted)
             .putString(KEY_GOAL_BOULDER_GRADE, prefs.seasonGoalBoulderGrade)
             .apply()
     }

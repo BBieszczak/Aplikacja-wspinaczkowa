@@ -71,10 +71,12 @@ fun ProfilePredictionScreen(
     initials: String = "BB",
     homeRegion: String = "Jura, Sokoliki, Tatry · FlyWall",
     initialRopeGoalCount: Int = 50,
+    initialRopeCompletedCount: Int = 32,
     initialRopeGoalGrade: String = "VI.4",
     initialBoulderGoalCount: Int = 80,
+    initialBoulderCompletedCount: Int = 54,
     initialBoulderGoalGrade: String = "7A",
-    onSaveSeasonGoal: (category: ClimbingCategory, targetCount: Int, targetGrade: String) -> Unit = { _, _, _ -> },
+    onSaveSeasonGoal: (category: ClimbingCategory, completedCount: Int, targetCount: Int, targetGrade: String) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
@@ -89,10 +91,10 @@ fun ProfilePredictionScreen(
 
     var showEditGoalDialog by remember { mutableStateOf(false) }
     var ropeGoalCount by remember(initialRopeGoalCount) { mutableIntStateOf(initialRopeGoalCount) }
-    var ropeCompletedCount by remember { mutableIntStateOf(32) }
+    var ropeCompletedCount by remember(initialRopeCompletedCount) { mutableIntStateOf(initialRopeCompletedCount) }
     var ropeGoalGrade by remember(initialRopeGoalGrade) { mutableStateOf(initialRopeGoalGrade) }
     var boulderGoalCount by remember(initialBoulderGoalCount) { mutableIntStateOf(initialBoulderGoalCount) }
-    var boulderCompletedCount by remember { mutableIntStateOf(54) }
+    var boulderCompletedCount by remember(initialBoulderCompletedCount) { mutableIntStateOf(initialBoulderCompletedCount) }
     var boulderGoalGrade by remember(initialBoulderGoalGrade) { mutableStateOf(initialBoulderGoalGrade) }
 
     val activeGoalCount = if (selectedCategory == ClimbingCategory.ROPE) ropeGoalCount else boulderGoalCount
@@ -416,7 +418,7 @@ fun ProfilePredictionScreen(
                     boulderGoalCount = newTarget
                     boulderGoalGrade = newGrade
                 }
-                onSaveSeasonGoal(selectedCategory, newTarget, newGrade)
+                onSaveSeasonGoal(selectedCategory, newCompleted, newTarget, newGrade)
                 showEditGoalDialog = false
             },
         )
