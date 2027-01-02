@@ -9,10 +9,12 @@ import pl.ur.wspinaczka.data.AscentStyle
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimberLevel
 import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.DateFormatter
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.MeasurementUnit
 import pl.ur.wspinaczka.data.PrimaryFocus
+import pl.ur.wspinaczka.data.RouteDateFilter
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UnitConverter
@@ -125,5 +127,22 @@ class AppCoreTests {
             baseline = base,
         )
         assertEquals(base.totalAscents + 2, updated.totalAscents)
+    }
+
+    @Test
+    fun dateFormatter_formatsRelativeDatesInPolishAndEnglish() {
+        val zone = java.time.ZoneId.of("UTC")
+        val now = java.time.LocalDate.of(2027, 1, 10).atStartOfDay(zone).toInstant().toEpochMilli()
+        val twoDaysAgo = java.time.LocalDate.of(2027, 1, 8).atStartOfDay(zone).toInstant().toEpochMilli()
+        val eightDaysAgo = java.time.LocalDate.of(2027, 1, 2).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        assertEquals("Dzisiaj", DateFormatter.formatRelativeDate(now, "", isEn = false, nowMillis = now, zoneId = zone))
+        assertEquals("Today", DateFormatter.formatRelativeDate(now, "", isEn = true, nowMillis = now, zoneId = zone))
+        assertEquals("2 dni temu", DateFormatter.formatRelativeDate(twoDaysAgo, "", isEn = false, nowMillis = now, zoneId = zone))
+        assertEquals("2 days ago", DateFormatter.formatRelativeDate(twoDaysAgo, "", isEn = true, nowMillis = now, zoneId = zone))
+        assertEquals("Tydzień temu", DateFormatter.formatRelativeDate(eightDaysAgo, "", isEn = false, nowMillis = now, zoneId = zone))
+        assertEquals("1 week ago", DateFormatter.formatRelativeDate(eightDaysAgo, "", isEn = true, nowMillis = now, zoneId = zone))
+        assertTrue(RouteDateFilter.LAST_7_DAYS.matches(twoDaysAgo, nowMillis = now))
+        assertTrue(!RouteDateFilter.LAST_7_DAYS.matches(eightDaysAgo, nowMillis = now))
     }
 }
