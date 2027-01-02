@@ -87,9 +87,11 @@ import pl.ur.wspinaczka.data.CategoryAnalytics
 import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
+import pl.ur.wspinaczka.data.DateFormatter
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.LocalMeasurementUnit
+import pl.ur.wspinaczka.data.RouteDateFilter
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UnitConverter
 import pl.ur.wspinaczka.data.isEnglish
@@ -131,6 +133,7 @@ fun RoutesLogScreen(
     var selectedDiscipline by remember { mutableStateOf<Discipline?>(null) }
     var selectedStyle by remember { mutableStateOf<AscentStyle?>(null) }
     var selectedRegion by remember { mutableStateOf<String?>(null) }
+    var selectedDateFilter by remember { mutableStateOf(RouteDateFilter.ALL) }
     var sortOrder by remember { mutableStateOf(RouteSortOrder.RECENT) }
 
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -151,10 +154,11 @@ fun RoutesLogScreen(
         selectedDiscipline,
         selectedStyle,
         selectedRegion,
+        selectedDateFilter.takeIf { it != RouteDateFilter.ALL },
         sortOrder.takeIf { it != RouteSortOrder.RECENT },
     ).size
 
-    val filteredEntries = remember(entries, query, selectedDiscipline, selectedStyle, selectedRegion, sortOrder) {
+    val filteredEntries = remember(entries, query, selectedDiscipline, selectedStyle, selectedRegion, selectedDateFilter, sortOrder) {
         val base = entries.filter { entry ->
             val matchesQuery = query.isBlank() ||
                 entry.name.contains(query, ignoreCase = true) ||
@@ -164,10 +168,11 @@ fun RoutesLogScreen(
             val matchesDiscipline = selectedDiscipline == null || entry.discipline == selectedDiscipline
             val matchesStyle = selectedStyle == null || entry.style == selectedStyle
             val matchesRegion = selectedRegion == null || entry.region.equals(selectedRegion, ignoreCase = true)
-            matchesQuery && matchesDiscipline && matchesStyle && matchesRegion
+            val matchesDate = selectedDateFilter.matches(entry.recordedAtMillis)
+            matchesQuery && matchesDiscipline && matchesStyle && matchesRegion && matchesDate
         }
         when (sortOrder) {
-            RouteSortOrder.RECENT -> base
+            RouteSortOrder.RECENT -> base.sortedByDescending { it.recordedAtMillis }
             RouteSortOrder.FEWEST_ATTEMPTS -> base.sortedBy { it.attempts }
             RouteSortOrder.ALPHABETICAL -> base.sortedBy { it.name.lowercase() }
         }
@@ -449,6 +454,8 @@ fun RoutesLogScreen(
                 regions = allRegions,
                 selectedRegion = selectedRegion,
                 onSelectRegion = { selectedRegion = it },
+                selectedDateFilter = selectedDateFilter,
+                onSelectDateFilter = { selectedDateFilter = it },
                 sortOrder = sortOrder,
                 onSelectSortOrder = { sortOrder = it },
                 onOpenAddLocation = {
@@ -460,6 +467,7 @@ fun RoutesLogScreen(
                     selectedDiscipline = null
                     selectedStyle = null
                     selectedRegion = null
+                    selectedDateFilter = RouteDateFilter.ALL
                     sortOrder = RouteSortOrder.RECENT
                 },
                 onApply = { showFilterSheet = false },
@@ -557,11 +565,15 @@ private fun ExportRoutesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Eksport listy przejść") },
+        title = { Text(tr("Eksport listy przejść", "Export routes log")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Podgląd tekstu do skopiowania lub udostępnienia ($routeCount wpisów):",
+                    text = if (isEnglish()) {
+                        "Preview text to copy or share ($routeCount sends):"
+                    } else {
+                        "Podgląd tekstu do skopiowania lub udostępnienia ($routeCount wpisów):"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -587,18 +599,18 @@ private fun ExportRoutesDialog(
                 OutlinedButton(onClick = onShare, shape = CircleShape) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Udostępnij")
+                    Text(tr("Udostępnij", "Share"))
                 }
                 Button(onClick = onCopy, shape = CircleShape) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Kopiuj")
+                    Text(tr("Kopiuj", "Copy"))
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         },
     )
@@ -613,6 +625,8 @@ fun RoutesFilterSheetContent(
     regions: List<String>,
     selectedRegion: String?,
     onSelectRegion: (String?) -> Unit,
+    selectedDateFilter: RouteDateFilter = RouteDateFilter.ALL,
+    onSelectDateFilter: (RouteDateFilter) -> Unit = {},
     sortOrder: RouteSortOrder,
     onSelectSortOrder: (RouteSortOrder) -> Unit,
     onOpenAddLocation: () -> Unit,
@@ -659,9 +673,25 @@ fun RoutesFilterSheetContent(
             }
         }
 
+        // Okres czasu (na bazie prawdziwych dat wpisów)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isEnDate = isEnglish()
+            Text(tr("Okres czasu", "Time range"), style = MaterialTheme.typography.labelLarge)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                RouteDateFilter.entries.forEachIndexed { idx, filter ->
+                    SegmentedButton(
+                        selected = selectedDateFilter == filter,
+                        onClick = { onSelectDateFilter(filter) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, RouteDateFilter.entries.size),
+                        label = { Text(filter.label(isEnDate), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+        }
+
         // Dyscyplina
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Dyscyplina", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Dyscyplina", "Discipline"), style = MaterialTheme.typography.labelLarge)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1433,20 +1463,15 @@ private fun ClimbEntryCard(
                         } else {
                             "${entry.attempts} ${attemptsWord(entry.attempts)}"
                         }
-                        val dateText = if (isEn) {
-                            entry.dateLabel
-                                .replace("Dzisiaj", "Today")
-                                .replace("Wczoraj", "Yesterday")
-                                .replace("Tydzień temu", "1 week ago")
-                                .replace("tygodnie temu", "weeks ago")
-                                .replace("tygodni temu", "weeks ago")
-                                .replace("dni temu", "days ago")
-                                .replace("dzień temu", "day ago")
-                        } else entry.dateLabel
+                        val dateText = DateFormatter.formatRelativeDate(
+                            recordedAtMillis = entry.recordedAtMillis,
+                            fallbackLabel = entry.dateLabel,
+                            isEn = isEn,
+                        )
                         Text(
                             text = "$attemptsText · $dateText",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (entry.dateLabel == "Dzisiaj") semantic.ropeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (dateText == "Dzisiaj" || dateText == "Today") semantic.ropeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Icon(

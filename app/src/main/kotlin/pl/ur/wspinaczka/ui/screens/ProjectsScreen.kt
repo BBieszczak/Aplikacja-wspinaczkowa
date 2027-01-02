@@ -1066,8 +1066,8 @@ fun AddProjectBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Nowy projekt wspinaczkowy", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onDismiss) { Text("Anuluj") }
+                Text(tr("Nowy projekt wspinaczkowy", "New climbing project"), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
             }
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -1329,7 +1329,7 @@ fun AddProjectBottomSheet(
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text("Dodaj projekt do listy")
+                Text(tr("Dodaj projekt do listy", "Add project"))
             }
         }
 

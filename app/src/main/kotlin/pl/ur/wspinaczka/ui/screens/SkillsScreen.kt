@@ -259,16 +259,17 @@ fun SkillsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
+                    val isEn = isEnglish()
                     FilterChip(
                         selected = selectedTier == null,
                         onClick = { selectedTier = null },
-                        label = { Text("Wszystkie poziomy (${skills.size})") },
+                        label = { Text(if (isEn) "All levels (${skills.size})" else "Wszystkie poziomy (${skills.size})") },
                     )
                     SkillTier.entries.forEach { tier ->
                         FilterChip(
                             selected = selectedTier == tier,
                             onClick = { selectedTier = if (selectedTier == tier) null else tier },
-                            label = { Text("${tier.title}: ${tier.rangeFor(preferredScale)}") },
+                            label = { Text("${tier.displayTitle(isEn)}: ${tier.rangeFor(preferredScale)}") },
                         )
                     }
                 }

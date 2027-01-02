@@ -227,17 +227,21 @@ fun AddCustomLocationDialog(
         },
         title = {
             Text(
-                text = "Dodaj własną lokalizację",
+                text = tr("Dodaj własną lokalizację", "Add custom location"),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
+            val isEn = isEnglish()
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Dodaj dowolny rejon skalny, górski lub ściankę z Polski albo ze świata.",
+                    text = tr(
+                        "Dodaj dowolny rejon skalny, górski lub ściankę z Polski albo ze świata.",
+                        "Add any crag, alpine area, or climbing gym from anywhere in the world.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -255,7 +259,7 @@ fun AddCustomLocationDialog(
                                 }
                             },
                             shape = SegmentedButtonDefaults.itemShape(idx, Discipline.entries.size),
-                            label = { Text(item.shortLabel, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(item.displayShortLabel(isEn), style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                 }
@@ -263,8 +267,8 @@ fun AddCustomLocationDialog(
                 OutlinedTextField(
                     value = regionOrCountry,
                     onValueChange = { regionOrCountry = it },
-                    label = { Text("Region / Kraj / Miasto *") },
-                    placeholder = { Text("np. Frankenjura (Niemcy), Arco, Gdańsk") },
+                    label = { Text(tr("Region / Kraj / Miasto *", "Region / Country / City *")) },
+                    placeholder = { Text(tr("np. Frankenjura (Niemcy), Arco, Gdańsk", "e.g. Frankenjura, Arco, Bishop")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -273,8 +277,18 @@ fun AddCustomLocationDialog(
                 OutlinedTextField(
                     value = sectorOrGym,
                     onValueChange = { sectorOrGym = it },
-                    label = { Text(if (discipline == Discipline.INDOOR) "Nazwa ścianki *" else "Sektor / Skała *") },
-                    placeholder = { Text(if (discipline == Discipline.INDOOR) "np. Elewator Gdańsk" else "np. Waldkopf, Massone") },
+                    label = {
+                        Text(
+                            if (discipline == Discipline.INDOOR) tr("Nazwa ścianki *", "Gym name *")
+                            else tr("Sektor / Skała *", "Sector / Crag *"),
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            if (discipline == Discipline.INDOOR) tr("np. Elewator Gdańsk", "e.g. Local Bouldering Gym")
+                            else tr("np. Waldkopf, Massone", "e.g. Waldkopf, Massone"),
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -283,8 +297,8 @@ fun AddCustomLocationDialog(
                 OutlinedTextField(
                     value = rockOrSurface,
                     onValueChange = { rockOrSurface = it },
-                    label = { Text("Typ skały lub obiektu") },
-                    placeholder = { Text("np. Wapień, Granit, Piaskowiec, Panel") },
+                    label = { Text(tr("Typ skały lub obiektu", "Rock or surface type")) },
+                    placeholder = { Text(tr("np. Wapień, Granit, Piaskowiec, Panel", "e.g. Limestone, Granite, Sandstone, Indoor")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -294,8 +308,8 @@ fun AddCustomLocationDialog(
                     OutlinedTextField(
                         value = coordsInput,
                         onValueChange = { coordsInput = it },
-                        label = { Text("Współrzędne GPS (opcjonalnie)") },
-                        placeholder = { Text("np. 45.9177, 10.8867") },
+                        label = { Text(tr("Współrzędne GPS (opcjonalnie)", "GPS coordinates (optional)")) },
+                        placeholder = { Text(tr("np. 45.9177, 10.8867", "e.g. 45.9177, 10.8867")) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -327,12 +341,12 @@ fun AddCustomLocationDialog(
                     onSaveLocation(newCrag)
                 },
             ) {
-                Text("Dodaj lokalizację")
+                Text(tr("Dodaj lokalizację", "Add location"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(tr("Anuluj", "Cancel"))
             }
         },
     )
