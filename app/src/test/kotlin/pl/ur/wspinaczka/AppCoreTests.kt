@@ -145,4 +145,63 @@ class AppCoreTests {
         assertTrue(RouteDateFilter.LAST_7_DAYS.matches(twoDaysAgo, nowMillis = now))
         assertTrue(!RouteDateFilter.LAST_7_DAYS.matches(eightDaysAgo, nowMillis = now))
     }
+
+    @Test
+    fun analyticsCalculator_computeFromEntries_emptyReturnsZeroState() {
+        val ropeEmpty = AnalyticsCalculator.computeFromEntries(
+            category = ClimbingCategory.ROPE,
+            entries = emptyList(),
+            isEn = true,
+        )
+        assertEquals(0, ropeEmpty.totalAscents)
+        assertEquals("—", ropeEmpty.currentLevel)
+        assertEquals("—", ropeEmpty.predictedLevel)
+        assertTrue(ropeEmpty.trendPoints.isEmpty())
+        assertTrue(ropeEmpty.pyramid.isEmpty())
+    }
+
+    @Test
+    fun analyticsCalculator_computeFromEntries_computesRealPyramidAndTrend() {
+        val zone = java.time.ZoneId.of("UTC")
+        val day1 = java.time.LocalDate.of(2027, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val day2 = java.time.LocalDate.of(2027, 1, 4).atStartOfDay(zone).toInstant().toEpochMilli()
+        val day3 = java.time.LocalDate.of(2027, 1, 8).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val entries = listOf(
+            ClimbEntry(
+                id = "b1", name = "B1", gradeDisplay = "6A", secondaryGrade = "V3",
+                scale = GradeScale.FONT, category = ClimbingCategory.BOULDER,
+                discipline = Discipline.BOULDERING, style = AscentStyle.FL,
+                region = "Gym", sector = "Main", attempts = 1, dateLabel = "01.01",
+                recordedAtMillis = day1,
+            ),
+            ClimbEntry(
+                id = "b2", name = "B2", gradeDisplay = "6B", secondaryGrade = "V4",
+                scale = GradeScale.FONT, category = ClimbingCategory.BOULDER,
+                discipline = Discipline.BOULDERING, style = AscentStyle.RP,
+                region = "Gym", sector = "Main", attempts = 3, dateLabel = "04.01",
+                recordedAtMillis = day2,
+            ),
+            ClimbEntry(
+                id = "b3", name = "B3", gradeDisplay = "6B+", secondaryGrade = "V4",
+                scale = GradeScale.FONT, category = ClimbingCategory.BOULDER,
+                discipline = Discipline.BOULDERING, style = AscentStyle.OS,
+                region = "Gym", sector = "Main", attempts = 1, dateLabel = "08.01",
+                recordedAtMillis = day3,
+            ),
+        )
+        val result = AnalyticsCalculator.computeFromEntries(
+            category = ClimbingCategory.BOULDER,
+            entries = entries,
+            isEn = false,
+            nowMillis = day3,
+        )
+        assertEquals(3, result.totalAscents)
+        assertEquals("6B+", result.currentLevel)
+        assertEquals(3, result.pyramid.size)
+        assertEquals(5, result.trendPoints.size) // 3 actual + 2 forecast
+        assertEquals(3, result.trendPoints.count { !it.isPrediction })
+        assertEquals(2, result.trendPoints.count { it.isPrediction })
+        assertEquals(67, result.osFlashRatePercent) // 2 of 3 are OS/FL
+    }
 }
