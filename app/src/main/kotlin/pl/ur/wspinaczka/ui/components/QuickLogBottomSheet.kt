@@ -552,6 +552,7 @@ fun QuickLogSheetContent(
                             },
                             attempts = attempts,
                             dateLabel = "Dzisiaj",
+                            recordedAtMillis = now,
                             gpsTagged = false,
                             formation = selectedDiscipline.label,
                             lengthOrMoves = if (category == ClimbingCategory.BOULDER) "Boulder" else "Droga",
@@ -585,6 +586,7 @@ fun QuickLogSheetContent(
                         sector = selectedCrag.sector,
                         attempts = attempts,
                         dateLabel = "Dzisiaj",
+                        recordedAtMillis = now,
                         gpsTagged = selectedCrag.latitude != null && selectedDiscipline != Discipline.INDOOR,
                         formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
                         lengthOrMoves = formationAndLength.trim().ifEmpty {

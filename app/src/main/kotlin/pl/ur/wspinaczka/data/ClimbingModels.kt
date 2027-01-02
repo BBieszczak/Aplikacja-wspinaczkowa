@@ -276,6 +276,7 @@ data class ClimbEntry(
     val sector: String,
     val attempts: Int,
     val dateLabel: String,
+    val recordedAtMillis: Long = 0L,
     val gpsTagged: Boolean = false,
     val formation: String = "Pion i lekkie przewieszenie",
     val lengthOrMoves: String = "18 m · 7 wpinek",

@@ -141,6 +141,7 @@ object AppBackupCodec {
         put("sector", e.sector)
         put("attempts", e.attempts)
         put("dateLabel", e.dateLabel)
+        put("recordedAtMillis", e.recordedAtMillis)
         put("gpsTagged", e.gpsTagged)
         put("formation", e.formation)
         put("lengthOrMoves", e.lengthOrMoves)
@@ -163,6 +164,7 @@ object AppBackupCodec {
         sector = o.optString("sector", ""),
         attempts = o.optInt("attempts", 1).coerceAtLeast(1),
         dateLabel = o.optString("dateLabel", ""),
+        recordedAtMillis = o.optLong("recordedAtMillis", 0L),
         gpsTagged = o.optBoolean("gpsTagged", false),
         formation = o.optString("formation", ""),
         lengthOrMoves = o.optString("lengthOrMoves", ""),

@@ -589,6 +589,7 @@ fun ClimbingApp(
                                 sector = completedProject.sector,
                                 attempts = completedProject.attempts.coerceAtLeast(1),
                                 dateLabel = "Dzisiaj",
+                                recordedAtMillis = System.currentTimeMillis(),
                                 gpsTagged = completedProject.discipline != Discipline.INDOOR,
                                 formation = completedProject.discipline.label,
                                 lengthOrMoves = completedProject.segmentUnit.formatCount(completedProject.totalSegments),
