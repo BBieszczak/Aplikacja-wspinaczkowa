@@ -274,9 +274,9 @@ fun RoutesLogScreen(
                 }
                 item {
                     SplitCountersCarouselCard(
-                        boulderCount = boulderAnalytics.totalAscents + entries.count { it.category == ClimbingCategory.BOULDER && it.dateLabel == "Dzisiaj" },
+                        boulderCount = boulderAnalytics.totalAscents,
                         boulderMax = boulderAnalytics.currentLevel,
-                        ropeCount = ropeAnalytics.totalAscents + entries.count { it.category == ClimbingCategory.ROPE && it.dateLabel == "Dzisiaj" },
+                        ropeCount = ropeAnalytics.totalAscents,
                         ropeMax = ropeAnalytics.currentLevel,
                         onOpenBoulder = { onOpenProfile(ClimbingCategory.BOULDER) },
                         onOpenRope = { onOpenProfile(ClimbingCategory.ROPE) },
@@ -414,13 +414,35 @@ fun RoutesLogScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(24.dp),
                     ) {
-                        Text("Brak przejść dla wybranych filtrów", style = MaterialTheme.typography.titleSmall)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Wyczyść filtry lub dodaj nowe przejście z dowolnego rejonu przez Quick-Log.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (entries.isEmpty()) {
+                            Text(
+                                tr("Twój rejestr jest jeszcze pusty", "Your logbook is empty"),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                tr(
+                                    "Dotknij „Quick-Log” poniżej, aby zapisać pierwszą drogę lub boulder — wykresy i piramida zaktualizują się automatycznie.",
+                                    "Tap “Quick-Log” below to record your first route or boulder — charts and pyramid update automatically.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Text(
+                                tr("Brak przejść dla wybranych filtrów", "No climbs match selected filters"),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                tr(
+                                    "Wyczyść filtry lub dodaj nowe przejście z dowolnego rejonu przez Quick-Log.",
+                                    "Clear filters or add a new climb from any crag via Quick-Log.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -1180,7 +1202,11 @@ private fun MiniTrendCarouselCard(
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
-                        text = "${analytics.currentLevel} → ${analytics.predictedLevel}",
+                        text = if (analytics.totalAscents == 0) {
+                            tr("Brak danych", "No data")
+                        } else {
+                            "${analytics.currentLevel} → ${analytics.predictedLevel}"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1189,14 +1215,32 @@ private fun MiniTrendCarouselCard(
                 }
             }
 
-            TrendLineCanvas(
-                points = analytics.trendPoints,
-                actualColor = MaterialTheme.colorScheme.primary,
-                predictionColor = MaterialTheme.colorScheme.tertiary,
-                gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                showUncertaintyBand = true,
-                modifier = Modifier.height(68.dp),
-            )
+            if (analytics.trendPoints.size >= 2) {
+                TrendLineCanvas(
+                    points = analytics.trendPoints,
+                    actualColor = MaterialTheme.colorScheme.primary,
+                    predictionColor = MaterialTheme.colorScheme.tertiary,
+                    gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    showUncertaintyBand = true,
+                    modifier = Modifier.height(68.dp),
+                )
+            } else {
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(68.dp),
+                ) {
+                    Text(
+                        text = tr(
+                            "Dodaj 2+ przejścia z liną,\naby zobaczyć wykres postępu.",
+                            "Log 2+ rope climbs\nto see your trend chart.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

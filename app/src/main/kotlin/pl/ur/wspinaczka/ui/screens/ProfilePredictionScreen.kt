@@ -226,7 +226,17 @@ fun ProfilePredictionScreen(
                         )
                     }
                     Text(
-                        text = "Realistyczne okno gotowości: ${analytics.predictedWindow} (model nieliniowy z pasmem niepewności)",
+                        text = if (analytics.totalAscents < 2) {
+                            tr(
+                                "Okno gotowości: ${analytics.predictedWindow} — dodaj przejścia, aby uruchomić prognozę.",
+                                "Readiness window: ${analytics.predictedWindow} — log climbs to unlock your forecast.",
+                            )
+                        } else {
+                            tr(
+                                "Realistyczne okno gotowości: ${analytics.predictedWindow} (model nieliniowy z pasmem niepewności)",
+                                "Realistic readiness window: ${analytics.predictedWindow} (non-linear model with uncertainty band)",
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -249,13 +259,13 @@ fun ProfilePredictionScreen(
                 SmallKpiCard(
                     icon = Icons.Outlined.Schedule,
                     value = analytics.sessionsPerWeek,
-                    label = "Częstotliwość",
+                    label = tr("Częstotliwość", "Frequency"),
                     modifier = Modifier.weight(1f),
                 )
                 SmallKpiCard(
                     icon = Icons.Outlined.Speed,
                     value = analytics.avgAttemptsToSend,
-                    label = "Śr. wstawek",
+                    label = tr("Śr. wstawek", "Avg. tries"),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -288,39 +298,58 @@ fun ProfilePredictionScreen(
                         }
                     }
 
-                    TrendLineCanvas(
-                        points = analytics.trendPoints,
-                        actualColor = actualColor,
-                        predictionColor = predictionColor,
-                        gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                        showUncertaintyBand = true,
-                        modifier = Modifier.height(175.dp),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        val labelsToShow = listOf(
-                            analytics.trendPoints.first(),
-                            analytics.trendPoints[analytics.trendPoints.size / 2],
-                            analytics.trendPoints.last { !it.isPrediction },
-                            analytics.trendPoints.last(),
+                    if (analytics.trendPoints.size >= 2) {
+                        TrendLineCanvas(
+                            points = analytics.trendPoints,
+                            actualColor = actualColor,
+                            predictionColor = predictionColor,
+                            gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            showUncertaintyBand = true,
+                            modifier = Modifier.height(175.dp),
                         )
-                        labelsToShow.forEach { point ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = point.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (point.label == "Teraz") FontWeight.Bold else FontWeight.Normal,
-                                    color = if (point.isPrediction) predictionColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = point.gradeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            val lastActual = analytics.trendPoints.lastOrNull { !it.isPrediction } ?: analytics.trendPoints.first()
+                            val labelsToShow = listOf(
+                                analytics.trendPoints.first(),
+                                analytics.trendPoints[analytics.trendPoints.size / 2],
+                                lastActual,
+                                analytics.trendPoints.last(),
+                            )
+                            labelsToShow.forEach { point ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = point.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (point.label == "Teraz" || point.label == "Now") FontWeight.Bold else FontWeight.Normal,
+                                        color = if (point.isPrediction) predictionColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = point.gradeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = tr(
+                                    "Dodaj co najmniej 2 przejścia w tej kategorii, aby zobaczyć swój prawdziwy wykres trendu.",
+                                    "Log at least 2 climbs in this category to unlock your real trend chart.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
                         }
                     }
 
@@ -360,40 +389,51 @@ fun ProfilePredictionScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    analytics.pyramid.forEachIndexed { idx, bar ->
-                        val ratio = (bar.count.toFloat() / maxPyramidCount).coerceIn(0.06f, 1f)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = bar.grade,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(46.dp),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(14.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    if (analytics.pyramid.isEmpty()) {
+                        Text(
+                            text = tr(
+                                "Twoja piramida trudności pojawi się po dodaniu pierwszego wpisu.",
+                                "Your grade pyramid will appear after you log your first climb.",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        analytics.pyramid.forEachIndexed { idx, bar ->
+                            val ratio = (bar.count.toFloat() / maxPyramidCount).coerceIn(0.06f, 1f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                Text(
+                                    text = bar.grade,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.width(46.dp),
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(ratio)
+                                        .weight(1f)
                                         .height(14.dp)
                                         .clip(RoundedCornerShape(7.dp))
-                                        .background(if (idx == 0) predictionColor else actualColor),
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .height(14.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(if (idx == 0) predictionColor else actualColor),
+                                    )
+                                }
+                                Text(
+                                    text = bar.count.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(30.dp),
                                 )
                             }
-                            Text(
-                                text = bar.count.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(30.dp),
-                            )
                         }
                     }
                 }
