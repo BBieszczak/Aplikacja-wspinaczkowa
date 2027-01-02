@@ -80,8 +80,8 @@ fun OnboardingScreen(
 ) {
     val semantic = WspinaczkaThemeTokens.semantic
     val isEn = preferences.language == AppLanguage.EN
-    var step by remember { mutableIntStateOf(initialStep.coerceIn(0, 2)) }
-    val totalSteps = 3
+    val totalSteps = 2
+    var step by remember { mutableIntStateOf(initialStep.coerceIn(0, totalSteps - 1)) }
 
     Surface(
         color = MaterialTheme.colorScheme.background,
@@ -156,11 +156,7 @@ fun OnboardingScreen(
                                 prefs = preferences,
                                 onUpdate = onPreferencesChange,
                             )
-                            1 -> OnboardingStepScales(
-                                prefs = preferences,
-                                onUpdate = onPreferencesChange,
-                            )
-                            else -> OnboardingStepLevelAndGoal(
+                            else -> OnboardingStepScales(
                                 prefs = preferences,
                                 onUpdate = onPreferencesChange,
                             )

@@ -189,30 +189,25 @@ fun SkillsScreen(
                             .clip(RoundedCornerShape(4.dp)),
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = tr("Twoja preferowana skala wycen:", "Preferred grade scale:"),
+                            text = "${tr("Skala", "Scale")}: ${preferredScale.displayLabel(isEnglish())}",
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            val isEn = isEnglish()
-                            GradeScale.entries.forEachIndexed { idx, scale ->
-                                SegmentedButton(
-                                    selected = preferredScale == scale,
-                                    onClick = { onSelectPreferredScale(scale) },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = idx,
-                                        count = GradeScale.entries.size,
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = scale.displayShortLabel(isEn),
-                                            maxLines = 1,
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    },
-                                )
-                            }
+                        TextButton(
+                            onClick = {
+                                val scales = GradeScale.entries
+                                val next = scales[(scales.indexOf(preferredScale) + 1) % scales.size]
+                                onSelectPreferredScale(next)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        ) {
+                            Text(tr("Zmień", "Switch"), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }

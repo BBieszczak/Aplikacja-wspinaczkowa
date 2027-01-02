@@ -325,20 +325,6 @@ fun RoutesLogScreen(
                         label = { Text(style.label) },
                     )
                 }
-                AssistChip(
-                    onClick = { showStyleGuideDialog = true },
-                    leadingIcon = {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    label = { Text(tr("Opis stylów przejść", "Style guide")) },
-                )
-                AssistChip(
-                    onClick = { showAddLocationDialog = true },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    label = { Text(tr("Dodaj lokalizację", "Add location")) },
-                )
             }
         }
 
@@ -370,7 +356,7 @@ fun RoutesLogScreen(
             }
         }
 
-        // Nagłówek listy przejść
+        // Nagłówek listy przejść (kompaktowy — więcej miejsca na listę dróg)
         item {
             Row(
                 modifier = Modifier
@@ -379,39 +365,32 @@ fun RoutesLogScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         text = tr("Ostatnie przejścia", "Recent sends"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = tr(
-                            "Dotknij kafelka po szczegóły lub ikony suwaków, aby filtrować regiony",
-                            "Tap a card for details or the sliders icon to filter regions",
-                        ),
+                        text = if (isEnglish()) "(${filteredEntries.size})" else "(${filteredEntries.size})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (isEnglish()) "${filteredEntries.size} sends" else "${filteredEntries.size} wpisów",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                TextButton(
+                    onClick = { showExportDialog = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(30.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
                     )
-                    TextButton(
-                        onClick = { showExportDialog = true },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(tr("Eksport", "Export"), style = MaterialTheme.typography.labelMedium)
-                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr("Eksport", "Export"), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
