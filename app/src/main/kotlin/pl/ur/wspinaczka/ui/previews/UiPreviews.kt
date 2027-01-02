@@ -413,3 +413,45 @@ fun LocationPickerSheetPreview() {
         }
     }
 }
+
+@Preview(name = "Rejestr Dróg · Puste Konto", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun RoutesLogEmptyPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                language = AppLanguage.PL,
+                displayName = "Nowy Wspinacz",
+                seasonGoalRopeCompleted = 0,
+                seasonGoalBoulderCompleted = 0,
+            ),
+            initialTab = AppTab.ROUTES,
+            initialEmptyState = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Profil · Puste Konto (EN)", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun ProfileEmptyPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                language = AppLanguage.EN,
+                displayName = "Alex Taylor",
+                seasonGoalRopeCompleted = 0,
+                seasonGoalBoulderCompleted = 0,
+            ),
+            initialProfileOpen = true,
+            initialEmptyState = true,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}

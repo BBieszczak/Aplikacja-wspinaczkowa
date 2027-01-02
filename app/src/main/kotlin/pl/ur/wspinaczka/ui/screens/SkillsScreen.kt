@@ -252,7 +252,7 @@ fun SkillsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Umiejętności techniczne wg wyceny",
+                    text = tr("Umiejętności techniczne wg wyceny", "Technical skills by grade"),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Row(
@@ -281,7 +281,7 @@ fun SkillsScreen(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = { selectedCategory = null },
-                        label = { Text("Wszystkie działy") },
+                        label = { Text(tr("Wszystkie działy", "All categories")) },
                     )
                     categories.forEach { cat ->
                         FilterChip(
@@ -732,7 +732,11 @@ private fun SkillCard(
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = "${skill.stepByStepExecution.size} kroki wykonania · ${skill.commonMistakes.size} typowe błędy · ${skill.trainingDrills.size} ćwiczenia",
+                            text = if (isEnglish()) {
+                                "${skill.stepByStepExecution.size} steps · ${skill.commonMistakes.size} mistakes · ${skill.trainingDrills.size} drills"
+                            } else {
+                                "${skill.stepByStepExecution.size} kroki wykonania · ${skill.commonMistakes.size} typowe błędy · ${skill.trainingDrills.size} ćwiczenia"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -1269,12 +1273,19 @@ private fun SafetyWarningBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (accepted) "Poradniki odblokowane (PZA/UIAA)" else "Odblokuj poradniki Węzłów i Asekuracji",
+                    text = if (accepted) {
+                        tr("Poradniki odblokowane (PZA/UIAA)", "Guides unlocked (PZA/UIAA)")
+                    } else {
+                        tr("Odblokuj poradniki Węzłów i Asekuracji", "Unlock Knots & Belaying guides")
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     color = if (accepted) MaterialTheme.colorScheme.onTertiaryContainer else semantic.onWarningContainer,
                 )
                 Text(
-                    text = "Materiały poglądowe — nie zastępują praktycznego kursu pod okiem instruktora PZA.",
+                    text = tr(
+                        "Materiały poglądowe — nie zastępują praktycznego kursu pod okiem instruktora PZA.",
+                        "Reference material only — does not replace hands-on instruction with a certified guide.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = (if (accepted) MaterialTheme.colorScheme.onTertiaryContainer else semantic.onWarningContainer).copy(alpha = 0.88f),
                 )
@@ -1327,12 +1338,16 @@ private fun SafetyTopicCard(
                 )
             }
             Text(
-                text = "Poradnik: ${topic.group}",
+                text = tr("Poradnik: ${topic.group}", "Guide: ${topic.group}"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "${topic.guides.size} instrukcje krok po kroku + listy kontrolne",
+                text = if (isEnglish()) {
+                    "${topic.guides.size} step-by-step guides + checklists"
+                } else {
+                    "${topic.guides.size} instrukcje krok po kroku + listy kontrolne"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1365,14 +1380,17 @@ fun SafetyDisclaimerDialog(
         },
         title = {
             Text(
-                text = "Ważne zastrzeżenie bezpieczeństwa",
+                text = tr("Ważne zastrzeżenie bezpieczeństwa", "Important safety disclaimer"),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Wspinaczka i asekuracja wiążą się z bezpośrednim ryzykiem poważnego wypadku. Błąd w wiązaniu węzła lub obsłudze przyrządu grozi utratą zdrowia albo życia.",
+                    text = tr(
+                        "Wspinaczka i asekuracja wiążą się z bezpośrednim ryzykiem poważnego wypadku. Błąd w wiązaniu węzła lub obsłudze przyrządu grozi utratą zdrowia albo życia.",
+                        "Climbing and belaying carry an inherent risk of serious injury or death. Mistakes with knots or belay devices can be fatal.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Surface(
@@ -1380,7 +1398,10 @@ fun SafetyDisclaimerDialog(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
-                        text = "• Poradniki w aplikacji mają wyłącznie charakter poglądowy.\n• Nie zastępują praktycznego szkolenia pod okiem instruktora PZA.\n• Materiały opracowano na podstawie wytycznych PZA / UIAA.",
+                        text = tr(
+                            "• Poradniki w aplikacji mają wyłącznie charakter poglądowy.\n• Nie zastępują praktycznego szkolenia pod okiem instruktora PZA.\n• Materiały opracowano na podstawie wytycznych PZA / UIAA.",
+                            "• Guides in this app are for reference only.\n• They do not replace hands-on training with a certified instructor.\n• Based on PZA / UIAA safety recommendations.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(10.dp),
                     )
@@ -1389,12 +1410,12 @@ fun SafetyDisclaimerDialog(
         },
         confirmButton = {
             Button(onClick = onAccept) {
-                Text("Rozumiem i otwieram poradnik")
+                Text(tr("Rozumiem i otwieram poradnik", "I understand, open guide"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(tr("Anuluj", "Cancel"))
             }
         },
     )
