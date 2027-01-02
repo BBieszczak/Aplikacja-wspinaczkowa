@@ -50,14 +50,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.ur.wspinaczka.data.AnalyticsCalculator
 import pl.ur.wspinaczka.data.AppBackupCodec
 import pl.ur.wspinaczka.data.AppBackupPayload
 import pl.ur.wspinaczka.data.AppLanguage
@@ -86,6 +90,7 @@ import pl.ur.wspinaczka.data.ClimbingCategory
 import pl.ur.wspinaczka.data.CragRegion
 import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.LocalAppDataStore
 import pl.ur.wspinaczka.data.LocalAppLanguage
 import pl.ur.wspinaczka.data.LocalMeasurementUnit
 import pl.ur.wspinaczka.data.LocalizedChromeStrings
@@ -177,10 +182,43 @@ fun ClimbingApp(
     var showAddProjectSheet by remember { mutableStateOf(false) }
     var disclaimerAccepted by remember { mutableStateOf(false) }
 
-    var entries by remember { mutableStateOf(SampleData.initialEntries) }
-    var projects by remember { mutableStateOf(SampleData.initialProjects) }
-    var skills by remember { mutableStateOf(SampleData.initialSkills) }
-    var warmupDoneIds by remember { mutableStateOf(setOf<String>()) }
+    val savedBackup = remember(cragsOverride) {
+        if (cragsOverride == null) LocalAppDataStore.load(context) else null
+    }
+    var entries by remember { mutableStateOf(savedBackup?.entries ?: SampleData.initialEntries) }
+    var projects by remember { mutableStateOf(savedBackup?.projects ?: SampleData.initialProjects) }
+    var skills by remember {
+        mutableStateOf(
+            if (savedBackup != null) {
+                SampleData.initialSkills.map { it.copy(mastered = it.id in savedBackup.masteredSkillIds) }
+            } else {
+                SampleData.initialSkills
+            },
+        )
+    }
+    var warmupDoneIds by remember { mutableStateOf(savedBackup?.warmupDoneIds ?: emptySet()) }
+
+    // Automatyczny zapis zmian w pamięci urządzenia (nie uruchamia się w @Preview gdzie cragsOverride != null)
+    LaunchedEffect(entries, projects, crags, skills, warmupDoneIds, localPrefs) {
+        if (cragsOverride == null) {
+            val payload = AppBackupPayload(
+                preferences = localPrefs,
+                entries = entries,
+                projects = projects,
+                customCrags = crags.filter { it.isCustom },
+                masteredSkillIds = skills.filter { it.mastered }.mapTo(mutableSetOf()) { it.id },
+                warmupDoneIds = warmupDoneIds,
+            )
+            LocalAppDataStore.save(context, payload)
+        }
+    }
+
+    val dynamicRopeAnalytics = remember(entries) {
+        AnalyticsCalculator.compute(ClimbingCategory.ROPE, entries, SampleData.ropeAnalytics)
+    }
+    val dynamicBoulderAnalytics = remember(entries) {
+        AnalyticsCalculator.compute(ClimbingCategory.BOULDER, entries, SampleData.boulderAnalytics)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -326,13 +364,6 @@ fun ClimbingApp(
                         )
                     },
                     actions = {
-                        IconButton(onClick = onToggleTheme) {
-                            Icon(
-                                imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                contentDescription = strings.themeContentDesc,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
                         if (!isSettingsOpen) {
                             IconButton(
                                 onClick = {
@@ -462,24 +493,28 @@ fun ClimbingApp(
                 isProfileOpen -> ProfilePredictionScreen(
                     selectedCategory = profileCategory,
                     onSelectCategory = { profileCategory = it },
-                    ropeAnalytics = SampleData.ropeAnalytics,
-                    boulderAnalytics = SampleData.boulderAnalytics,
+                    ropeAnalytics = dynamicRopeAnalytics,
+                    boulderAnalytics = dynamicBoulderAnalytics,
                     displayName = localPrefs.effectiveDisplayName,
                     initials = localPrefs.initials,
                     homeRegion = localPrefs.effectiveHomeRegion,
                     initialRopeGoalCount = localPrefs.seasonGoalRopeCount,
+                    initialRopeCompletedCount = localPrefs.seasonGoalRopeCompleted,
                     initialRopeGoalGrade = localPrefs.seasonGoalRopeGrade,
                     initialBoulderGoalCount = localPrefs.seasonGoalBoulderCount,
+                    initialBoulderCompletedCount = localPrefs.seasonGoalBoulderCompleted,
                     initialBoulderGoalGrade = localPrefs.seasonGoalBoulderGrade,
-                    onSaveSeasonGoal = { category, targetCount, targetGrade ->
+                    onSaveSeasonGoal = { category, completedCount, targetCount, targetGrade ->
                         updatePrefs(
                             if (category == ClimbingCategory.ROPE) {
                                 localPrefs.copy(
+                                    seasonGoalRopeCompleted = completedCount,
                                     seasonGoalRopeCount = targetCount,
                                     seasonGoalRopeGrade = targetGrade,
                                 )
                             } else {
                                 localPrefs.copy(
+                                    seasonGoalBoulderCompleted = completedCount,
                                     seasonGoalBoulderCount = targetCount,
                                     seasonGoalBoulderGrade = targetGrade,
                                 )
@@ -491,8 +526,8 @@ fun ClimbingApp(
                     AppTab.ROUTES -> RoutesLogScreen(
                         entries = entries,
                         crags = crags,
-                        ropeAnalytics = SampleData.ropeAnalytics,
-                        boulderAnalytics = SampleData.boulderAnalytics,
+                        ropeAnalytics = dynamicRopeAnalytics,
+                        boulderAnalytics = dynamicBoulderAnalytics,
                         showFriendlyStyleLabels = localPrefs.showBeginnerStyleHints,
                         onOpenProfile = { category ->
                             profileCategory = category
@@ -506,10 +541,22 @@ fun ClimbingApp(
                             }
                         },
                         onDeleteEntry = { id ->
-                            val removed = entries.find { it.id == id }
+                            val idx = entries.indexOfFirst { it.id == id }
+                            val removed = entries.getOrNull(idx)
                             entries = entries.filterNot { it.id == id }
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Usunięto wpis „${removed?.name ?: ""}”")
+                            if (removed != null) {
+                                scope.launch {
+                                    val res = snackbarHostState.showSnackbar(
+                                        message = if (localPrefs.language == AppLanguage.EN) "Deleted “${removed.name}”" else "Usunięto „${removed.name}”",
+                                        actionLabel = if (localPrefs.language == AppLanguage.EN) "Undo" else "Cofnij",
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                    if (res == SnackbarResult.ActionPerformed) {
+                                        val mutable = entries.toMutableList()
+                                        mutable.add(idx.coerceIn(0, mutable.size), removed)
+                                        entries = mutable
+                                    }
+                                }
                             }
                         },
                         onShowMessage = { msg ->
@@ -527,6 +574,7 @@ fun ClimbingApp(
                             }
                         },
                         onMarkCompleted = { completedProject ->
+                            val projectIndex = projects.indexOfFirst { it.id == completedProject.id }
                             projects = projects.filterNot { it.id == completedProject.id }
                             val newEntry = ClimbEntry(
                                 id = "done_${System.currentTimeMillis()}",
@@ -549,8 +597,36 @@ fun ClimbingApp(
                                 betaNotes = "Crux: ${completedProject.cruxNote}\n${completedProject.betaNotes}",
                             )
                             entries = listOf(newEntry) + entries
+                            updatePrefs(
+                                if (completedProject.category == ClimbingCategory.ROPE) {
+                                    localPrefs.copy(seasonGoalRopeCompleted = localPrefs.seasonGoalRopeCompleted + 1)
+                                } else {
+                                    localPrefs.copy(seasonGoalBoulderCompleted = localPrefs.seasonGoalBoulderCompleted + 1)
+                                },
+                            )
                             scope.launch {
-                                snackbarHostState.showSnackbar("Gratulacje! „${completedProject.name}” przeniesiono do Rejestru Dróg!")
+                                val res = snackbarHostState.showSnackbar(
+                                    message = if (localPrefs.language == AppLanguage.EN) {
+                                        "Sent! “${completedProject.name}” moved to Routes."
+                                    } else {
+                                        "Gratulacje! „${completedProject.name}” przeniesiono do Dróg!"
+                                    },
+                                    actionLabel = if (localPrefs.language == AppLanguage.EN) "Undo" else "Cofnij",
+                                    duration = SnackbarDuration.Short,
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    val restoredProjects = projects.toMutableList()
+                                    restoredProjects.add(projectIndex.coerceIn(0, restoredProjects.size), completedProject)
+                                    projects = restoredProjects
+                                    entries = entries.filterNot { it.id == newEntry.id }
+                                    updatePrefs(
+                                        if (completedProject.category == ClimbingCategory.ROPE) {
+                                            localPrefs.copy(seasonGoalRopeCompleted = (localPrefs.seasonGoalRopeCompleted - 1).coerceAtLeast(0))
+                                        } else {
+                                            localPrefs.copy(seasonGoalBoulderCompleted = (localPrefs.seasonGoalBoulderCompleted - 1).coerceAtLeast(0))
+                                        },
+                                    )
+                                }
                             }
                         },
                     )
@@ -579,12 +655,27 @@ fun ClimbingApp(
     }
 
     if (showQuickLogSheet) {
+        val defaultDiscipline = if (localPrefs.defaultCategory == ClimbingCategory.BOULDER) {
+            Discipline.BOULDERING
+        } else {
+            Discipline.ROPE_OUTDOOR
+        }
         QuickLogBottomSheet(
             crags = crags,
+            defaultRopeScale = localPrefs.preferredRopeScale,
+            defaultBoulderScale = localPrefs.preferredBoulderScale,
+            defaultDiscipline = defaultDiscipline,
             onAddCustomCrag = addCustomCrag,
             onDismiss = { showQuickLogSheet = false },
             onSave = { newEntry ->
                 entries = listOf(newEntry) + entries
+                updatePrefs(
+                    if (newEntry.category == ClimbingCategory.ROPE) {
+                        localPrefs.copy(seasonGoalRopeCompleted = localPrefs.seasonGoalRopeCompleted + 1)
+                    } else {
+                        localPrefs.copy(seasonGoalBoulderCompleted = localPrefs.seasonGoalBoulderCompleted + 1)
+                    },
+                )
                 showQuickLogSheet = false
                 currentTab = AppTab.ROUTES
                 scope.launch {
@@ -593,6 +684,14 @@ fun ClimbingApp(
             },
             onSaveMultiple = { newEntries ->
                 entries = newEntries + entries
+                val ropeAdded = newEntries.count { it.category == ClimbingCategory.ROPE }
+                val boulderAdded = newEntries.count { it.category == ClimbingCategory.BOULDER }
+                updatePrefs(
+                    localPrefs.copy(
+                        seasonGoalRopeCompleted = localPrefs.seasonGoalRopeCompleted + ropeAdded,
+                        seasonGoalBoulderCompleted = localPrefs.seasonGoalBoulderCompleted + boulderAdded,
+                    ),
+                )
                 showQuickLogSheet = false
                 currentTab = AppTab.ROUTES
                 val sample = newEntries.firstOrNull()
@@ -613,13 +712,15 @@ fun ClimbingApp(
     if (showAddProjectSheet) {
         AddProjectBottomSheet(
             crags = crags,
+            defaultRopeScale = localPrefs.preferredRopeScale,
+            defaultBoulderScale = localPrefs.preferredBoulderScale,
             onAddCustomCrag = addCustomCrag,
             onDismiss = { showAddProjectSheet = false },
             onAddProject = { newProject ->
                 projects = listOf(newProject) + projects
                 showAddProjectSheet = false
                 scope.launch {
-                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name} (${newProject.segmentsProgressLabel})")
+                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name}")
                 }
             },
         )
