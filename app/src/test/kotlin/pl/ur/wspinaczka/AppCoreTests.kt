@@ -3,11 +3,17 @@ package pl.ur.wspinaczka
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.ur.wspinaczka.data.AnalyticsCalculator
 import pl.ur.wspinaczka.data.AppLanguage
+import pl.ur.wspinaczka.data.AscentStyle
+import pl.ur.wspinaczka.data.ClimbEntry
 import pl.ur.wspinaczka.data.ClimberLevel
+import pl.ur.wspinaczka.data.ClimbingCategory
+import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.MeasurementUnit
 import pl.ur.wspinaczka.data.PrimaryFocus
+import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UnitConverter
 import pl.ur.wspinaczka.data.UserPreferences
@@ -78,5 +84,46 @@ class AppCoreTests {
         assertEquals("CL", en.initials)
         assertEquals("Wspinacz", pl.effectiveDisplayName)
         assertEquals("Climber", en.effectiveDisplayName)
+    }
+
+    @Test
+    fun analyticsCalculator_updatesTotalsWhenNewBouldersLogged() {
+        val base = SampleData.boulderAnalytics
+        val extra = listOf(
+            ClimbEntry(
+                id = "test_b1",
+                name = "Boulder 6B+",
+                gradeDisplay = "6B+",
+                secondaryGrade = "V4",
+                scale = GradeScale.FONT,
+                category = ClimbingCategory.BOULDER,
+                discipline = Discipline.BOULDERING,
+                style = AscentStyle.FL,
+                region = "Statystyki",
+                sector = "Szybki wpis",
+                attempts = 1,
+                dateLabel = "Dzisiaj",
+            ),
+            ClimbEntry(
+                id = "test_b2",
+                name = "Boulder 6B+",
+                gradeDisplay = "6B+",
+                secondaryGrade = "V4",
+                scale = GradeScale.FONT,
+                category = ClimbingCategory.BOULDER,
+                discipline = Discipline.BOULDERING,
+                style = AscentStyle.OS,
+                region = "Statystyki",
+                sector = "Szybki wpis",
+                attempts = 1,
+                dateLabel = "Dzisiaj",
+            ),
+        )
+        val updated = AnalyticsCalculator.compute(
+            category = ClimbingCategory.BOULDER,
+            entries = SampleData.initialEntries + extra,
+            baseline = base,
+        )
+        assertEquals(base.totalAscents + 2, updated.totalAscents)
     }
 }
