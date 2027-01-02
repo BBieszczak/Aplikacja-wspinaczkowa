@@ -397,7 +397,7 @@ fun GpsSectorLine(
     ) {
         Icon(
             imageVector = Icons.Outlined.LocationOn,
-            contentDescription = if (gpsTagged) "Lokalizacja GPS" else "Obiekt",
+            contentDescription = if (gpsTagged) tr("Lokalizacja GPS", "GPS location") else tr("Obiekt", "Venue"),
             tint = if (gpsTagged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
         )

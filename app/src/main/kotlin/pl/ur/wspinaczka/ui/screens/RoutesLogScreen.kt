@@ -92,6 +92,7 @@ import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.LocalMeasurementUnit
 import pl.ur.wspinaczka.data.RouteDateFilter
+import pl.ur.wspinaczka.data.SampleDataEn
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UnitConverter
 import pl.ur.wspinaczka.data.isEnglish
@@ -110,7 +111,15 @@ import pl.ur.wspinaczka.ui.theme.WspinaczkaThemeTokens
 enum class RouteSortOrder(val label: String) {
     RECENT("Najnowsze"),
     FEWEST_ATTEMPTS("1. próba"),
-    ALPHABETICAL("A–Z"),
+    ALPHABETICAL("A–Z");
+
+    fun displayLabel(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            RECENT -> "Newest"
+            FEWEST_ATTEMPTS -> "1st try"
+            ALPHABETICAL -> "A–Z"
+        }
+    } else label
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,6 +138,7 @@ fun RoutesLogScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val isEnCardList = isEnglish()
     var query by remember { mutableStateOf("") }
     var selectedDiscipline by remember { mutableStateOf<Discipline?>(null) }
     var selectedStyle by remember { mutableStateOf<AscentStyle?>(null) }
@@ -244,14 +254,14 @@ fun RoutesLogScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Tune,
-                                    contentDescription = "Filtry i regiony",
+                                    contentDescription = tr("Filtry i regiony", "Filters & regions"),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.Tune,
-                                contentDescription = "Filtry i regiony",
+                                contentDescription = tr("Filtry i regiony", "Filters & regions"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -354,7 +364,7 @@ fun RoutesLogScreen(
                         FilterChip(
                             selected = true,
                             onClick = { sortOrder = RouteSortOrder.RECENT },
-                            label = { Text("Sortowanie: ${sortOrder.label} ✕") },
+                            label = { Text("${tr("Sortowanie", "Sort")}: ${sortOrder.displayLabel(isEnglish())} ✕") },
                         )
                     }
                 }
@@ -447,11 +457,12 @@ fun RoutesLogScreen(
                 }
             }
         } else {
-            items(filteredEntries, key = { it.id }) { entry ->
+            items(filteredEntries, key = { it.id }) { rawEntry ->
+                val entry = SampleDataEn.localizeEntry(rawEntry, isEnCardList)
                 ClimbEntryCard(
                     entry = entry,
                     showFriendlyStyleLabel = showFriendlyStyleLabels,
-                    onClick = { selectedEntryId = entry.id },
+                    onClick = { selectedEntryId = rawEntry.id },
                     onStyleHelpClick = { showStyleGuideDialog = true },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
@@ -537,25 +548,32 @@ fun RoutesLogScreen(
     }
 
     if (showExportDialog) {
-        val exportText = remember(filteredEntries) {
-            formatRoutesExportText(filteredEntries)
+        val isEn = isEnglish()
+        val exportText = remember(filteredEntries, isEn) {
+            formatRoutesExportText(filteredEntries, isEn)
         }
         ExportRoutesDialog(
             routeCount = filteredEntries.size,
             exportText = exportText,
             onCopy = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Lista przejść", exportText))
+                val clipLabel = if (isEn) "Routes log" else "Lista przejść"
+                clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, exportText))
                 showExportDialog = false
-                onShowMessage("Skopiowano listę przejść (${filteredEntries.size} wpisów)")
+                onShowMessage(
+                    if (isEn) "Copied routes log (${filteredEntries.size} climbs)"
+                    else "Skopiowano listę przejść (${filteredEntries.size} wpisów)",
+                )
             },
             onShare = {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Moja lista przejść")
+                    putExtra(Intent.EXTRA_SUBJECT, if (isEn) "My climbing log" else "Moja lista przejść")
                     putExtra(Intent.EXTRA_TEXT, exportText)
                 }
-                context.startActivity(Intent.createChooser(shareIntent, "Udostępnij listę przejść"))
+                context.startActivity(
+                    Intent.createChooser(shareIntent, if (isEn) "Share routes log" else "Udostępnij listę przejść"),
+                )
                 showExportDialog = false
             },
             onDismiss = { showExportDialog = false },
@@ -563,17 +581,23 @@ fun RoutesLogScreen(
     }
 }
 
-private fun formatRoutesExportText(entries: List<ClimbEntry>): String = buildString {
-    appendLine("Lista przejść (${entries.size} wpisów)")
+private fun formatRoutesExportText(entries: List<ClimbEntry>, isEn: Boolean): String = buildString {
+    appendLine(if (isEn) "Climbing log (${entries.size} sends)" else "Lista przejść (${entries.size} wpisów)")
     appendLine("────────────────────────")
-    entries.forEachIndexed { idx, entry ->
-        val attemptsWord = when {
-            entry.attempts == 1 -> "1 próba"
-            entry.attempts % 10 in 2..4 && entry.attempts % 100 !in 12..14 -> "${entry.attempts} próby"
-            else -> "${entry.attempts} prób"
+    entries.forEachIndexed { idx, rawEntry ->
+        val entry = SampleDataEn.localizeEntry(rawEntry, isEn)
+        val attemptsWord = if (isEn) {
+            if (entry.attempts == 1) "1 try" else "${entry.attempts} tries"
+        } else {
+            when {
+                entry.attempts == 1 -> "1 próba"
+                entry.attempts % 10 in 2..4 && entry.attempts % 100 !in 12..14 -> "${entry.attempts} próby"
+                else -> "${entry.attempts} prób"
+            }
         }
+        val dateText = DateFormatter.formatRelativeDate(entry.recordedAtMillis, entry.dateLabel, isEn)
         appendLine("${idx + 1}. ${entry.name} · ${entry.gradeDisplay} (${entry.secondaryGrade}) · ${entry.style.code}")
-        appendLine("   ${entry.sector} · $attemptsWord · ${entry.dateLabel}")
+        appendLine("   ${entry.sector} · $attemptsWord · $dateText")
     }
 }
 
@@ -682,6 +706,7 @@ fun RoutesFilterSheetContent(
 
         // Sortowanie
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isEnSort = isEnglish()
             Text(tr("Sortowanie listy", "Sort order"), style = MaterialTheme.typography.labelLarge)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 RouteSortOrder.entries.forEachIndexed { idx, order ->
@@ -689,7 +714,7 @@ fun RoutesFilterSheetContent(
                         selected = sortOrder == order,
                         onClick = { onSelectSortOrder(order) },
                         shape = SegmentedButtonDefaults.itemShape(idx, RouteSortOrder.entries.size),
-                        label = { Text(order.label, style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(order.displayLabel(isEnSort), style = MaterialTheme.typography.labelMedium) },
                     )
                 }
             }
@@ -713,6 +738,7 @@ fun RoutesFilterSheetContent(
 
         // Dyscyplina
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isEnDisc = isEnglish()
             Text(tr("Dyscyplina", "Discipline"), style = MaterialTheme.typography.labelLarge)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -721,7 +747,7 @@ fun RoutesFilterSheetContent(
                 FilterChip(
                     selected = selectedDiscipline == null,
                     onClick = { onSelectDiscipline(null) },
-                    label = { Text("Wszystkie") },
+                    label = { Text(tr("Wszystkie", "All")) },
                 )
                 Discipline.entries.forEach { discipline ->
                     FilterChip(
@@ -729,7 +755,7 @@ fun RoutesFilterSheetContent(
                         onClick = {
                             onSelectDiscipline(if (selectedDiscipline == discipline) null else discipline)
                         },
-                        label = { Text(discipline.label) },
+                        label = { Text(discipline.displayLabel(isEnDisc)) },
                     )
                 }
             }
@@ -742,11 +768,11 @@ fun RoutesFilterSheetContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Styl przejścia", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Styl przejścia", "Ascent style"), style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = onOpenStyleGuide) {
                     Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.size(4.dp))
-                    Text("Wyjaśnienie stylów", style = MaterialTheme.typography.labelSmall)
+                    Text(tr("Wyjaśnienie stylów", "Style guide"), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -841,18 +867,20 @@ fun RouteDetailSheetContent(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isBoulder = entry.category == ClimbingCategory.BOULDER
+    val isEn = isEnglish()
+    val displayEntry = remember(entry, isEn) { SampleDataEn.localizeEntry(entry, isEn) }
+    val isBoulder = displayEntry.category == ClimbingCategory.BOULDER
     val badgeBg = if (isBoulder) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer
     val badgeFg = if (isBoulder) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
 
-    val convertedAllScales = remember(entry.scale, entry.gradeDisplay) {
-        ScaleConverter.convert(entry.scale, entry.gradeDisplay)
+    val convertedAllScales = remember(displayEntry.scale, displayEntry.gradeDisplay, isEn) {
+        ScaleConverter.convert(displayEntry.scale, displayEntry.gradeDisplay, isEn)
     }
 
     var isEditing by remember(entry.id) { mutableStateOf(false) }
-    var editedBeta by remember(entry.id, entry.betaNotes) { mutableStateOf(entry.betaNotes) }
-    var editedConditions by remember(entry.id, entry.conditions) { mutableStateOf(entry.conditions) }
-    var editedFeel by remember(entry.id, entry.perceivedFeel) { mutableStateOf(entry.perceivedFeel) }
+    var editedBeta by remember(displayEntry.id, displayEntry.betaNotes) { mutableStateOf(displayEntry.betaNotes) }
+    var editedConditions by remember(displayEntry.id, displayEntry.conditions) { mutableStateOf(displayEntry.conditions) }
+    var editedFeel by remember(displayEntry.id, displayEntry.perceivedFeel) { mutableStateOf(displayEntry.perceivedFeel) }
 
     Column(
         modifier = modifier
@@ -868,29 +896,29 @@ fun RouteDetailSheetContent(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             GradeSquareBadge(
-                grade = entry.gradeDisplay,
-                secondaryGrade = entry.secondaryGrade,
+                grade = displayEntry.gradeDisplay,
+                secondaryGrade = displayEntry.secondaryGrade,
                 containerColor = badgeBg,
                 contentColor = badgeFg,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = entry.name,
+                    text = displayEntry.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${entry.region} · ${entry.sector}",
+                    text = "${displayEntry.region} · ${displayEntry.sector}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         }
 
-        // Styl przejścia z pełnym polskim wyjaśnieniem dla nowego użytkownika
+        // Styl przejścia z wyjaśnieniem
         Surface(
             onClick = onOpenStyleGuide,
             shape = RoundedCornerShape(18.dp),
@@ -910,21 +938,27 @@ fun RouteDetailSheetContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AscentStyleBadge(style = entry.style, showFriendlyLabel = false)
+                        AscentStyleBadge(style = displayEntry.style, showFriendlyLabel = false)
                         Text(
-                            text = "${entry.style.label} (${entry.style.beginnerHint})",
+                            text = "${displayEntry.style.label} (${displayEntry.style.displayHint(isEn)})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
+                    val attemptsTxt = if (isEn) {
+                        if (displayEntry.attempts == 1) "1 try" else "${displayEntry.attempts} tries"
+                    } else {
+                        "${displayEntry.attempts} ${attemptsWord(displayEntry.attempts)}"
+                    }
+                    val dateTxt = DateFormatter.formatRelativeDate(displayEntry.recordedAtMillis, displayEntry.dateLabel, isEn)
                     Text(
-                        text = "${entry.attempts} ${attemptsWord(entry.attempts)} · ${entry.dateLabel}",
+                        text = "$attemptsTxt · $dateTxt",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    text = entry.style.description,
+                    text = displayEntry.style.displayDescription(isEn),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -942,7 +976,7 @@ fun RouteDetailSheetContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Wycena w 4 systemach",
+                    text = tr("Wycena w 4 systemach", "Grade across 4 scales"),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Row(
@@ -950,7 +984,7 @@ fun RouteDetailSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     GradeScale.entries.forEach { scale ->
-                        val isNative = scale == entry.scale
+                        val isNative = scale == displayEntry.scale
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isNative) {
@@ -965,7 +999,7 @@ fun RouteDetailSheetContent(
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
                             ) {
                                 Text(
-                                    text = scale.shortLabel,
+                                    text = scale.displayShortLabel(isEn),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isNative) {
                                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -974,7 +1008,7 @@ fun RouteDetailSheetContent(
                                     },
                                 )
                                 Text(
-                                    text = convertedAllScales.rangesByScale[scale] ?: entry.gradeDisplay,
+                                    text = convertedAllScales.rangesByScale[scale] ?: displayEntry.gradeDisplay,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isNative) {
@@ -1005,13 +1039,13 @@ fun RouteDetailSheetContent(
                 DetailInfoRow(
                     icon = Icons.Outlined.Landscape,
                     label = tr("Formacja i typ skały", "Formation & rock type"),
-                    value = entry.formation,
+                    value = displayEntry.formation,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
                     icon = Icons.Outlined.Straighten,
                     label = tr("Długość / asekuracja / ruchy", "Length / protection / moves"),
-                    value = UnitConverter.formatMeasurementsInText(entry.lengthOrMoves, activeUnit),
+                    value = UnitConverter.formatMeasurementsInText(displayEntry.lengthOrMoves, activeUnit),
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
@@ -1022,8 +1056,8 @@ fun RouteDetailSheetContent(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 DetailInfoRow(
                     icon = Icons.Outlined.Explore,
-                    label = "Lokalizacja / GPS i odczucie",
-                    value = "${entry.coordinatesLabel} · Odczucie: $editedFeel",
+                    label = tr("Lokalizacja / GPS i odczucie", "Location / GPS & feel"),
+                    value = "${displayEntry.coordinatesLabel} · ${tr("Odczucie", "Feel")}: $editedFeel",
                 )
             }
         }
@@ -1044,14 +1078,14 @@ fun RouteDetailSheetContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Notatki z przejścia i beta",
+                        text = tr("Notatki z przejścia i beta", "Ascent notes & beta"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     TextButton(onClick = { isEditing = !isEditing }) {
                         Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isEditing) "Podgląd" else "Edytuj")
+                        Text(if (isEditing) tr("Podgląd", "Preview") else tr("Edytuj", "Edit"))
                     }
                 }
 
@@ -1059,7 +1093,7 @@ fun RouteDetailSheetContent(
                     OutlinedTextField(
                         value = editedBeta,
                         onValueChange = { editedBeta = it },
-                        label = { Text("Opis patentu / przebieg przejścia") },
+                        label = { Text(tr("Opis patentu / przebieg przejścia", "Beta / sequence notes")) },
                         minLines = 3,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -1067,7 +1101,7 @@ fun RouteDetailSheetContent(
                     OutlinedTextField(
                         value = editedConditions,
                         onValueChange = { editedConditions = it },
-                        label = { Text("Warunki (temperatura, tarcie)") },
+                        label = { Text(tr("Warunki (temperatura, tarcie)", "Conditions (temp, friction)")) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -1075,7 +1109,7 @@ fun RouteDetailSheetContent(
                     OutlinedTextField(
                         value = editedFeel,
                         onValueChange = { editedFeel = it },
-                        label = { Text("Odczuwalna wycena") },
+                        label = { Text(tr("Odczuwalna wycena", "Perceived grade")) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -1095,7 +1129,7 @@ fun RouteDetailSheetContent(
                     ) {
                         Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Zapisz zmiany w przejściu")
+                        Text(tr("Zapisz zmiany w przejściu", "Save changes"))
                     }
                 } else {
                     Text(
@@ -1119,7 +1153,7 @@ fun RouteDetailSheetContent(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Text("Usuń wpis z rejestru", color = MaterialTheme.colorScheme.error)
+            Text(tr("Usuń wpis z rejestru", "Delete climb from log"), color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -1257,7 +1291,7 @@ private fun MiniTrendCarouselCard(
                 )
                 Icon(
                     imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = "Otwórz profil",
+                    contentDescription = tr("Otwórz profil", "Open profile"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
@@ -1385,13 +1419,13 @@ private fun StyleRateCarouselCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "1. próba (OS/FL)",
+                    text = tr("1. próba (OS/FL)", "1st try (OS/FL)"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                    contentDescription = "Wyjaśnienie stylów",
+                    contentDescription = tr("Wyjaśnienie stylów", "Style guide"),
                     tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.size(16.dp),
                 )
@@ -1401,19 +1435,19 @@ private fun StyleRateCarouselCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Lina", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    Text(tr("Lina", "Rope"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                     Text("$ropeRate%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Baldy", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    Text(tr("Baldy", "Boulders"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                     Text("$boulderRate%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
             }
             Text(
-                text = "Dotknij po opis OS/FL/RP",
+                text = tr("Dotknij po opis OS/FL/RP", "Tap for OS/FL/RP guide"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
             )
@@ -1520,7 +1554,7 @@ private fun ClimbEntryCard(
                     }
                     Icon(
                         imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = "Szczegóły przejścia",
+                        contentDescription = tr("Szczegóły przejścia", "Climb details"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )

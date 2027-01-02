@@ -638,11 +638,11 @@ private fun EditSeasonalGoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cel sezonowy · ${category.label}") },
+        title = { Text("${tr("Cel sezonowy", "Season goal")} · ${category.displayLabel(isEnglish())}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Ustaw prosty cel, który chcesz śledzić w tym sezonie.",
+                    text = tr("Ustaw prosty cel, który chcesz śledzić w tym sezonie.", "Set a simple goal to track this season."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -652,10 +652,10 @@ private fun EditSeasonalGoalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Zrobione przejścia:", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Zrobione przejścia:", "Completed sends:"), style = MaterialTheme.typography.labelLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { completed = (completed - 1).coerceAtLeast(0) }) {
-                            Icon(Icons.Outlined.Remove, contentDescription = "Zmniejsz")
+                            Icon(Icons.Outlined.Remove, contentDescription = tr("Zmniejsz", "Decrease"))
                         }
                         Text(
                             text = completed.toString(),
@@ -663,7 +663,7 @@ private fun EditSeasonalGoalDialog(
                             fontWeight = FontWeight.SemiBold,
                         )
                         IconButton(onClick = { completed += 1 }) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Zwiększ")
+                            Icon(Icons.Outlined.Add, contentDescription = tr("Zwiększ", "Increase"))
                         }
                     }
                 }
@@ -673,10 +673,10 @@ private fun EditSeasonalGoalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Cel (liczba przejść):", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Cel (liczba przejść):", "Target (sends):"), style = MaterialTheme.typography.labelLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { target = (target - 5).coerceAtLeast(5) }) {
-                            Icon(Icons.Outlined.Remove, contentDescription = "Zmniejsz cel")
+                            Icon(Icons.Outlined.Remove, contentDescription = tr("Zmniejsz cel", "Decrease goal"))
                         }
                         Text(
                             text = target.toString(),
@@ -684,7 +684,7 @@ private fun EditSeasonalGoalDialog(
                             fontWeight = FontWeight.SemiBold,
                         )
                         IconButton(onClick = { target += 5 }) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Zwiększ cel")
+                            Icon(Icons.Outlined.Add, contentDescription = tr("Zwiększ cel", "Increase goal"))
                         }
                     }
                 }
@@ -692,8 +692,8 @@ private fun EditSeasonalGoalDialog(
                 OutlinedTextField(
                     value = grade,
                     onValueChange = { grade = it },
-                    label = { Text("Docelowa wycena") },
-                    placeholder = { Text("np. VI.4, 7b+, 7A") },
+                    label = { Text(tr("Docelowa wycena", "Target grade")) },
+                    placeholder = { Text(tr("np. VI.4, 7b+, 7A", "e.g. 7b+, V7, 7A")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -705,12 +705,12 @@ private fun EditSeasonalGoalDialog(
                 onClick = { onSave(completed, target, grade.trim().ifEmpty { initialGrade }) },
                 shape = CircleShape,
             ) {
-                Text("Zapisz")
+                Text(tr("Zapisz", "Save"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(tr("Anuluj", "Cancel"))
             }
         },
     )

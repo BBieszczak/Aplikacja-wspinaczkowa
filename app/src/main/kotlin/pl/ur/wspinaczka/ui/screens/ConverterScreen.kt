@@ -68,13 +68,14 @@ fun ConverterScreen(
     var selectedGrade by remember { mutableStateOf(initialGrade) }
     var showScaleDetailsSheet by remember { mutableStateOf(false) }
 
+    val isEn = isEnglish()
     val grades = remember(sourceScale) { ScaleConverter.gradesFor(sourceScale) }
     val presets = remember(sourceScale) { ScaleConverter.quickPresetsFor(sourceScale) }
     val currentIndex = remember(grades, selectedGrade) {
         grades.indexOf(selectedGrade).coerceAtLeast(0)
     }
-    val conversion = remember(sourceScale, selectedGrade) {
-        ScaleConverter.convert(sourceScale, selectedGrade)
+    val conversion = remember(sourceScale, selectedGrade, isEn) {
+        ScaleConverter.convert(sourceScale, selectedGrade, isEn = isEn)
     }
     val targetScales = remember(sourceScale) {
         GradeScale.entries.filter { it != sourceScale }
@@ -144,7 +145,7 @@ fun ConverterScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = sourceScale.label,
+                                    text = sourceScale.displayLabel(isEn),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                                 )
@@ -200,7 +201,7 @@ fun ConverterScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(grades.first(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Przesuń lub wybierz wycenę", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Przesuń lub wybierz wycenę", "Slide or pick a grade"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(grades.last(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -266,7 +267,7 @@ fun ConverterScreen(
                             }
                             Column {
                                 Text(
-                                    text = "${sourceScale.label} · stopień $selectedGrade",
+                                    text = "${sourceScale.displayLabel(isEn)} · ${tr("stopień", "grade")} $selectedGrade",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -280,7 +281,7 @@ fun ConverterScreen(
                         }
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Więcej informacji o skali",
+                            contentDescription = tr("Więcej informacji o skali", "More info about this scale"),
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
@@ -296,7 +297,10 @@ fun ConverterScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
                     ) {
                         Text(
-                            text = "Dotknij, aby poznać historię skali, wymagania stopnia $selectedGrade i znane drogi →",
+                            text = tr(
+                                "Dotknij, aby poznać historię skali, wymagania stopnia $selectedGrade i znane drogi →",
+                                "Tap to explore scale history, grade $selectedGrade demands & classic routes →",
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -341,13 +345,13 @@ fun ConverterScreen(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = targetScale.label,
+                            text = targetScale.displayLabel(isEn),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isKurtyka) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = targetScale.description,
+                            text = targetScale.displayDescription(isEn),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isKurtyka) {
                                 MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
@@ -390,6 +394,7 @@ fun ScaleDetailsSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val scale = conversion.sourceScale
+    val isEn = isEnglish()
 
     Column(
         modifier = modifier
@@ -406,7 +411,7 @@ fun ScaleDetailsSheetContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${scale.label} · stopień ${conversion.selectedGrade}",
+                    text = "${scale.displayLabel(isEn)} · ${tr("stopień", "grade")} ${conversion.selectedGrade}",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -418,7 +423,7 @@ fun ScaleDetailsSheetContent(
                 )
             }
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         }
 
@@ -443,7 +448,7 @@ fun ScaleDetailsSheetContent(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "Co oznacza poziom ${conversion.selectedGrade}?",
+                        text = tr("Co oznacza poziom ${conversion.selectedGrade}?", "What does grade ${conversion.selectedGrade} mean?"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -454,7 +459,7 @@ fun ScaleDetailsSheetContent(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Text(
-                    text = "Przykładowe drogi i punkty odniesienia:",
+                    text = tr("Przykładowe drogi i punkty odniesienia:", "Benchmark routes & references:"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -477,7 +482,7 @@ fun ScaleDetailsSheetContent(
                     )
                     Column {
                         Text(
-                            text = "Wymagania fizyczne i techniczne",
+                            text = tr("Wymagania fizyczne i techniczne", "Physical & technical demands"),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         Text(
@@ -511,17 +516,17 @@ fun ScaleDetailsSheetContent(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "Historia i budowa: ${scale.label}",
+                        text = tr("Historia i budowa: ${scale.label}", "History & structure: ${scale.displayLabel(true)}"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = scale.originAndRules,
+                    text = scale.displayOriginAndRules(isEn),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = scale.structureNote,
+                    text = scale.displayStructureNote(isEn),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -539,12 +544,15 @@ fun ScaleDetailsSheetContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Dlaczego skale przeliczają się przedziałami?",
+                    text = tr("Dlaczego skale przeliczają się przedziałami?", "Why do grades convert as ranges?"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Skale z liną (Kurtyki, Francuska) oceniają sumę trudności całej 20–35 metrowej drogi wraz z wytrzymałością, podczas gdy skale boulderowe (Font, V-Scale) mierzą intensywność kilku maksymalnych przechwytów. Dodatkowo różne rejony stosują inną surowość wycen, dlatego np. 7a odpowiada przedziałowi VI.2+ – VI.3.",
+                    text = tr(
+                        "Skale z liną (Kurtyki, Francuska) oceniają sumę trudności całej 20–35 metrowej drogi wraz z wytrzymałością, podczas gdy skale boulderowe (Font, V-Scale) mierzą intensywność kilku maksymalnych przechwytów. Dodatkowo różne rejony stosują inną surowość wycen, dlatego np. 7a odpowiada przedziałowi VI.2+ – VI.3.",
+                        "Rope scales (Kurtyka, French) rate the combined effort and endurance of a full 20–35 m pitch, while boulder scales (Font, V-Scale) rate a handful of maximal moves. Crags also vary in grading style, so French 7a spans roughly VI.2+ to VI.3.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -564,7 +572,7 @@ fun ScaleDetailsSheetContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = other.label,
+                                    text = other.displayLabel(isEn),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -576,7 +584,7 @@ fun ScaleDetailsSheetContent(
                                 )
                             }
                             Text(
-                                text = other.originAndRules,
+                                text = other.displayOriginAndRules(isEn),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -593,7 +601,7 @@ fun ScaleDetailsSheetContent(
                 .fillMaxWidth()
                 .height(48.dp),
         ) {
-            Text("Rozumiem")
+            Text(tr("Rozumiem", "Got it"))
         }
     }
 }

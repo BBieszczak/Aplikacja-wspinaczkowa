@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -15,6 +16,7 @@ import pl.ur.wspinaczka.data.CloudSyncPhase
 import pl.ur.wspinaczka.data.CloudSyncStatus
 import pl.ur.wspinaczka.data.CloudUser
 import pl.ur.wspinaczka.data.GradeScale
+import pl.ur.wspinaczka.data.LocalAppLanguage
 import pl.ur.wspinaczka.data.SampleData
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UserPreferences
@@ -506,6 +508,68 @@ fun SettingsSignedInPreview() {
                 displayName = "Bartek",
                 providerId = "google.com",
             ),
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Skills & Courses · English", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun SkillsEnglishPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                authSkippedOffline = true,
+                language = AppLanguage.EN,
+                displayName = "Alex Taylor",
+                preferredRopeScale = GradeScale.FRENCH,
+                preferredBoulderScale = GradeScale.V_SCALE,
+            ),
+            initialTab = AppTab.SKILLS,
+            cragsOverride = SampleData.fallbackCrags,
+        )
+    }
+}
+
+@Preview(name = "Knots Course · English", showBackground = true, device = PHONE_SPEC)
+@Composable
+fun SafetyKnotsGuideEnglishPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(modifier = Modifier.padding(top = 24.dp)) {
+                    SafetyGuidesSheetContent(
+                        topic = SampleData.safetyTopics.first(),
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Converter · English", showSystemUi = true, device = PHONE_SPEC)
+@Composable
+fun ConverterEnglishPreview() {
+    WspinaczkaTheme(darkTheme = false, dynamicColor = false) {
+        ClimbingApp(
+            isDarkTheme = false,
+            onToggleTheme = {},
+            userPreferences = UserPreferences(
+                onboardingCompleted = true,
+                authSkippedOffline = true,
+                language = AppLanguage.EN,
+                displayName = "Alex Taylor",
+                preferredRopeScale = GradeScale.FRENCH,
+                preferredBoulderScale = GradeScale.V_SCALE,
+            ),
+            initialTab = AppTab.CONVERTER,
             cragsOverride = SampleData.fallbackCrags,
         )
     }

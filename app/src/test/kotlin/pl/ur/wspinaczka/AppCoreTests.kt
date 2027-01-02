@@ -19,6 +19,7 @@ import pl.ur.wspinaczka.data.MeasurementUnit
 import pl.ur.wspinaczka.data.PrimaryFocus
 import pl.ur.wspinaczka.data.RouteDateFilter
 import pl.ur.wspinaczka.data.SampleData
+import pl.ur.wspinaczka.data.SampleDataEn
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.UnitConverter
 import pl.ur.wspinaczka.data.UserPreferences
@@ -251,5 +252,34 @@ class AppCoreTests {
         assertEquals(SampleData.initialProjects.size, restored.payload.projects.size)
         assertEquals(4, restored.payload.preferences.seasonGoalRopeCompleted)
         assertEquals(setOf("s1", "s2"), restored.payload.masteredSkillIds)
+    }
+
+    @Test
+    fun englishTranslations_coverAllSkillsGuidesAndConverterBands() {
+        assertEquals(16, SampleData.initialSkills.size)
+        SampleData.initialSkills.forEach { plSkill ->
+            val enSkill = SampleDataEn.localizeSkill(plSkill, isEn = true)
+            assertTrue("Skill ${plSkill.id} title not translated", enSkill.title != plSkill.title)
+            assertTrue("Skill ${plSkill.id} biomechanics empty", enSkill.biomechanicsDetail.isNotBlank())
+            assertTrue("Skill ${plSkill.id} steps missing", enSkill.stepByStepExecution.isNotEmpty())
+            assertTrue("Skill ${plSkill.id} drills missing", enSkill.trainingDrills.isNotEmpty())
+        }
+
+        assertEquals(2, SampleData.safetyTopics.size)
+        SampleData.safetyTopics.forEach { plTopic ->
+            val enTopic = SampleDataEn.localizeSafetyTopic(plTopic, isEn = true)
+            assertTrue("Topic ${plTopic.id} title not translated", enTopic.title != plTopic.title)
+            assertEquals(plTopic.guides.size, enTopic.guides.size)
+            enTopic.guides.forEachIndexed { idx, enGuide ->
+                assertTrue("Guide ${enGuide.id} not translated", enGuide.title != plTopic.guides[idx].title)
+                assertTrue("Guide ${enGuide.id} steps empty", enGuide.steps.isNotEmpty())
+                assertTrue("Guide ${enGuide.id} checklist empty", enGuide.verificationChecklist.isNotEmpty())
+            }
+        }
+
+        val plConv = ScaleConverter.convert(GradeScale.FRENCH, "7a", isEn = false)
+        val enConv = ScaleConverter.convert(GradeScale.FRENCH, "7a", isEn = true)
+        assertTrue("Converter title not translated", enConv.tierTitle != plConv.tierTitle)
+        assertTrue("Converter note not translated", enConv.note != plConv.note)
     }
 }

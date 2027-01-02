@@ -183,7 +183,7 @@ fun QuickLogSheetContent(
                 }
                 Column {
                     Text(
-                        text = "Quick-Log · Nowe przejście",
+                        text = tr("Quick-Log · Nowe przejście", "Quick-Log · New climb"),
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
@@ -316,9 +316,9 @@ fun QuickLogSheetContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Skala i wycena", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Skala i wycena", "Scale & grade"), style = MaterialTheme.typography.labelLarge)
                 Text(
-                    text = "≈ ${converted.rangesByScale[secondaryScale]} (${secondaryScale.shortLabel})",
+                    text = "≈ ${converted.rangesByScale[secondaryScale]} (${secondaryScale.displayShortLabel(isEnglish())})",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.SemiBold,
@@ -508,7 +508,15 @@ fun QuickLogSheetContent(
             value = formationAndLength,
             onValueChange = { formationAndLength = it },
             label = { Text(tr("Długość / wpinki / formacja (opcjonalnie)", "Length / bolts / angle (optional)")) },
-            placeholder = { Text(if (category == ClimbingCategory.BOULDER) "np. 8 ruchów · przewieszony kant" else "np. 20 m · 8 wpinek · przewieszenie") },
+            placeholder = {
+                Text(
+                    if (category == ClimbingCategory.BOULDER) {
+                        tr("np. 8 ruchów · przewieszony kant", "e.g. 8 moves · overhanging arête")
+                    } else {
+                        tr("np. 20 m · 8 wpinek · przewieszenie", "e.g. 20 m · 8 bolts · overhang")
+                    },
+                )
+            },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -554,9 +562,9 @@ fun QuickLogSheetContent(
                             dateLabel = "Dzisiaj",
                             recordedAtMillis = now,
                             gpsTagged = false,
-                            formation = selectedDiscipline.label,
-                            lengthOrMoves = if (category == ClimbingCategory.BOULDER) "Boulder" else "Droga",
-                            conditions = "Szybki wpis do statystyk",
+                            formation = selectedDiscipline.displayLabel(isEn),
+                            lengthOrMoves = if (category == ClimbingCategory.BOULDER) "Boulder" else if (isEn) "Route" else "Droga",
+                            conditions = if (isEn) "Quick stat entry" else "Szybki wpis do statystyk",
                             perceivedFeel = "—",
                             betaNotes = "",
                             coordinatesLabel = "—",
@@ -575,7 +583,10 @@ fun QuickLogSheetContent(
                     }
                     val entry = ClimbEntry(
                         id = "quick_$now",
-                        name = routeName.trim().ifEmpty { "Nowe przejście (${selectedCrag.sector.substringBefore(" ·")})" },
+                        name = routeName.trim().ifEmpty {
+                            val sec = selectedCrag.sector.substringBefore(" ·")
+                            if (isEn) "New climb ($sec)" else "Nowe przejście ($sec)"
+                        },
                         gradeDisplay = selectedGrade,
                         secondaryGrade = converted.rangesByScale[secondaryScale] ?: "—",
                         scale = selectedScale,
@@ -585,16 +596,23 @@ fun QuickLogSheetContent(
                         region = selectedCrag.region,
                         sector = selectedCrag.sector,
                         attempts = attempts,
-                        dateLabel = "Dzisiaj",
+                        dateLabel = if (isEn) "Today" else "Dzisiaj",
                         recordedAtMillis = now,
                         gpsTagged = selectedCrag.latitude != null && selectedDiscipline != Discipline.INDOOR,
-                        formation = "${selectedDiscipline.label} · ${selectedCrag.rockType}",
+                        formation = "${selectedDiscipline.displayLabel(isEn)} · ${selectedCrag.rockType}",
                         lengthOrMoves = formationAndLength.trim().ifEmpty {
-                            if (category == ClimbingCategory.BOULDER) "Problem boulderowy" else "Droga z liną"
+                            if (category == ClimbingCategory.BOULDER) {
+                                if (isEn) "Boulder problem" else "Problem boulderowy"
+                            } else {
+                                if (isEn) "Rope route" else "Droga z liną"
+                            }
                         },
-                        conditions = "Zapisano przez Quick-Log",
-                        perceivedFeel = "W punkt dla wyceny",
-                        betaNotes = betaNotes.trim().ifEmpty { "Brak dodatkowych notatek z przejścia — możesz je uzupełnić po kliknięciu w kafelek drogi." },
+                        conditions = if (isEn) "Logged via Quick-Log" else "Zapisano przez Quick-Log",
+                        perceivedFeel = if (isEn) "True to grade" else "W punkt dla wyceny",
+                        betaNotes = betaNotes.trim().ifEmpty {
+                            if (isEn) "No notes yet — tap this card to add beta later."
+                            else "Brak dodatkowych notatek z przejścia — możesz je uzupełnić po kliknięciu w kafelek drogi."
+                        },
                         coordinatesLabel = coordsText,
                     )
                     onSave(entry)

@@ -170,6 +170,24 @@ enum class GradeScale(
             V_SCALE -> "North American bouldering scale"
         }
     } else description
+
+    fun displayOriginAndRules(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            KURTYKA -> "Developed by Wojciech Kurtyka in the late 1970s/80s as an open-ended extension of the UIAA scale for Polish crags (Jura, Sokoliki). Starting at grade VI, Arabic numerals follow a dot (VI.1, VI.2...) with optional pluses."
+            FRENCH -> "The world's most popular sport-climbing grade system. Rates the overall physical effort of a pitch: hardest crux move, sustained length, and quality of rests combined."
+            FONT -> "Originating in the sandstone forest of Fontainebleau near Paris, it rates the peak difficulty of a short, condensed sequence without a rope. Written in UPPERCASE (e.g., 7A) to distinguish it from French rope grades (7a)."
+            V_SCALE -> "Created in the late 1980s at Hueco Tanks (Texas) by John “Vermin” Sherman (hence the V). Standard bouldering scale in North America and many training apps."
+        }
+    } else originAndRules
+
+    fun displayStructureNote(isEn: Boolean): String = if (isEn) {
+        when (this) {
+            KURTYKA -> "Grades I–V cover easy and alpine beginner terrain, VI-/VI/VI+ marks the sport threshold, and VI.1+ is open-ended (currently up to VI.8+ in Poland, comparable to VI.9+ globally)."
+            FRENCH -> "Arabic numbers (1, 2, 3), then letters a, b, c plus “+” modifiers from grade 4 onward (e.g., 6a, 6a+, 6b, 6b+... up to 9c and speculative 9c+/10a)."
+            FONT -> "The same number-letter combination in Font is much harder physically than on a French rope route (e.g., a 7A boulder features single moves comparable to a 7b/7b+ sport climb)."
+            V_SCALE -> "Starts at VB (Beginner) and V0, rising linearly: V1, V2, V3... up to confirmed V17 (and open V18 projects)."
+        }
+    } else structureNote
 }
 
 enum class SegmentUnit(
@@ -333,6 +351,9 @@ data class ProjectRoute(
 
     val segmentsProgressLabel: String
         get() = "$completedSegments / ${segmentUnit.formatCount(totalSegments)}"
+
+    fun displaySegmentsProgressLabel(isEn: Boolean): String =
+        "$completedSegments / ${segmentUnit.formatCount(totalSegments, isEn)}"
 }
 
 data class SkillItem(

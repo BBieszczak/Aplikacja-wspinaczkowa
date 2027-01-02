@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.SafetyTopic
+import pl.ur.wspinaczka.data.SampleDataEn
 import pl.ur.wspinaczka.data.SkillItem
 import pl.ur.wspinaczka.data.SkillTier
 import pl.ur.wspinaczka.data.isEnglish
@@ -87,11 +88,19 @@ fun SkillsScreen(
     onAcceptDisclaimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isEn = isEnglish()
+    val localizedSkills = remember(skills, isEn) {
+        skills.map { SampleDataEn.localizeSkill(it, isEn) }
+    }
+    val localizedSafetyTopics = remember(safetyTopics, isEn) {
+        safetyTopics.map { SampleDataEn.localizeSafetyTopic(it, isEn) }
+    }
+
     var selectedTier by remember { mutableStateOf<SkillTier?>(null) }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember(isEn) { mutableStateOf<String?>(null) }
     var selectedSkillId by remember { mutableStateOf<String?>(null) }
-    var pendingTopic by remember { mutableStateOf<SafetyTopic?>(null) }
-    var openedTopic by remember { mutableStateOf<SafetyTopic?>(null) }
+    var pendingTopic by remember(isEn) { mutableStateOf<SafetyTopic?>(null) }
+    var openedTopic by remember(isEn) { mutableStateOf<SafetyTopic?>(null) }
     var showWarmupSheet by remember { mutableStateOf(false) }
     var localWarmupDoneIds by remember { mutableStateOf(setOf<String>()) }
     val activeWarmupDoneIds = warmupDoneIds ?: localWarmupDoneIds
@@ -100,23 +109,23 @@ fun SkillsScreen(
         onWarmupDoneIdsChange?.invoke(updated)
     }
 
-    val categories = remember(skills) {
-        skills.map { it.categoryLabel }.distinct()
+    val categories = remember(localizedSkills) {
+        localizedSkills.map { it.categoryLabel }.distinct()
     }
-    val selectedSkill = remember(skills, selectedSkillId) {
-        skills.find { it.id == selectedSkillId }
+    val selectedSkill = remember(localizedSkills, selectedSkillId) {
+        localizedSkills.find { it.id == selectedSkillId }
     }
 
-    val filteredSkills = remember(skills, selectedTier, selectedCategory) {
-        skills.filter { item ->
+    val filteredSkills = remember(localizedSkills, selectedTier, selectedCategory) {
+        localizedSkills.filter { item ->
             val tierOk = selectedTier == null || item.tier == selectedTier
             val catOk = selectedCategory == null || item.categoryLabel == selectedCategory
             tierOk && catOk
         }
     }
-    val masteredCount = remember(skills) { skills.count { it.mastered } }
-    val masteryRatio = remember(skills, masteredCount) {
-        if (skills.isEmpty()) 0f else masteredCount.toFloat() / skills.size
+    val masteredCount = remember(localizedSkills) { localizedSkills.count { it.mastered } }
+    val masteryRatio = remember(localizedSkills, masteredCount) {
+        if (localizedSkills.isEmpty()) 0f else masteredCount.toFloat() / localizedSkills.size
     }
 
     LazyColumn(
@@ -223,13 +232,13 @@ fun SkillsScreen(
                 )
                 SafetyWarningBanner(
                     accepted = disclaimerAccepted,
-                    onReviewClick = { pendingTopic = safetyTopics.firstOrNull() },
+                    onReviewClick = { pendingTopic = localizedSafetyTopics.firstOrNull() },
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    safetyTopics.forEach { topic ->
+                    localizedSafetyTopics.forEach { topic ->
                         SafetyTopicCard(
                             topic = topic,
                             locked = !disclaimerAccepted,
@@ -697,7 +706,7 @@ private fun SkillCard(
                     }
                     Icon(
                         imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = "Pełny opis umiejętności",
+                        contentDescription = tr("Pełny opis umiejętności", "Full skill guide"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
@@ -755,6 +764,8 @@ fun SkillDetailSheetContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isEn = isEnglish()
+    val displaySkill = remember(skill, isEn) { SampleDataEn.localizeSkill(skill, isEn) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -781,7 +792,7 @@ fun SkillDetailSheetContent(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
-                            text = "${skill.tier.title} · ${skill.gradeRangeFor(preferredScale)}",
+                            text = "${displaySkill.tier.displayTitle(isEn)} · ${displaySkill.gradeRangeFor(preferredScale)}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -789,19 +800,19 @@ fun SkillDetailSheetContent(
                         )
                     }
                     Text(
-                        text = skill.categoryLabel,
+                        text = displaySkill.categoryLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = skill.title,
+                    text = displaySkill.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             }
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         }
 
@@ -815,7 +826,7 @@ fun SkillDetailSheetContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Zakres trudności w 4 skalach",
+                    text = tr("Zakres trudności w 4 skalach", "Grade range across 4 scales"),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Row(
@@ -838,7 +849,7 @@ fun SkillDetailSheetContent(
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
                             ) {
                                 Text(
-                                    text = scale.shortLabel,
+                                    text = scale.displayShortLabel(isEn),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isPreferred) {
                                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -847,7 +858,7 @@ fun SkillDetailSheetContent(
                                     },
                                 )
                                 Text(
-                                    text = skill.gradeRangeFor(scale),
+                                    text = displaySkill.gradeRangeFor(scale),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isPreferred) {
@@ -864,23 +875,23 @@ fun SkillDetailSheetContent(
             }
         }
 
-        SkillSectionCard(title = "Biomechanika i mechanika ruchu") {
+        SkillSectionCard(title = tr("Biomechanika i mechanika ruchu", "Biomechanics & movement")) {
             Text(
-                text = skill.biomechanicsDetail,
+                text = displaySkill.biomechanicsDetail,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Gdzie stosować: ${skill.whenToUse}",
+                text = "${tr("Gdzie stosować", "When to use")}: ${displaySkill.whenToUse}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.Medium,
             )
         }
 
-        SkillSectionCard(title = "Jak wykonać krok po kroku") {
+        SkillSectionCard(title = tr("Jak wykonać krok po kroku", "Step-by-step execution")) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                skill.stepByStepExecution.forEachIndexed { idx, step ->
+                displaySkill.stepByStepExecution.forEachIndexed { idx, step ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top,
@@ -907,9 +918,9 @@ fun SkillDetailSheetContent(
             }
         }
 
-        SkillSectionCard(title = "Najczęstsze błędy do unikania") {
+        SkillSectionCard(title = tr("Najczęstsze błędy do unikania", "Common mistakes to avoid")) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                skill.commonMistakes.forEach { mistake ->
+                displaySkill.commonMistakes.forEach { mistake ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top,
@@ -932,9 +943,9 @@ fun SkillDetailSheetContent(
             }
         }
 
-        SkillSectionCard(title = "Ćwiczenia treningowe (drille)") {
+        SkillSectionCard(title = tr("Ćwiczenia treningowe (drille)", "Training drills")) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                skill.trainingDrills.forEach { drill ->
+                displaySkill.trainingDrills.forEach { drill ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -962,12 +973,12 @@ fun SkillDetailSheetContent(
                     )
                     Column {
                         Text(
-                            text = "Kryterium zaliczenia",
+                            text = tr("Kryterium zaliczenia", "Mastery benchmark"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
                         Text(
-                            text = skill.masteryBenchmark,
+                            text = displaySkill.masteryBenchmark,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -983,13 +994,14 @@ fun SkillDetailSheetContent(
                 .height(50.dp),
         ) {
             Icon(
-                imageVector = if (skill.mastered) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle,
+                imageVector = if (displaySkill.mastered) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                if (skill.mastered) "Cofnij oznaczenie „Opanowane”" else "Oznacz umiejętność jako opanowaną"
+                if (displaySkill.mastered) tr("Cofnij oznaczenie „Opanowane”", "Remove “Mastered” mark")
+                else tr("Oznacz umiejętność jako opanowaną", "Mark skill as mastered"),
             )
         }
     }
@@ -1001,8 +1013,10 @@ fun SafetyGuidesSheetContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedGuideIndex by remember(topic.id) { mutableIntStateOf(0) }
-    val activeGuide = topic.guides.getOrElse(selectedGuideIndex) { topic.guides.first() }
+    val isEn = isEnglish()
+    val displayTopic = remember(topic, isEn) { SampleDataEn.localizeSafetyTopic(topic, isEn) }
+    var selectedGuideIndex by remember(displayTopic.id) { mutableIntStateOf(0) }
+    val activeGuide = displayTopic.guides.getOrElse(selectedGuideIndex) { displayTopic.guides.first() }
     val semantic = WspinaczkaThemeTokens.semantic
 
     Column(
@@ -1020,18 +1034,18 @@ fun SafetyGuidesSheetContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = topic.title,
+                    text = displayTopic.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = topic.summary,
+                    text = displayTopic.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         }
 
@@ -1053,7 +1067,7 @@ fun SafetyGuidesSheetContent(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "${topic.referenceStandard} · nie zastępuje kursu z instruktorem.",
+                    text = "${displayTopic.referenceStandard} · ${tr("nie zastępuje kursu z instruktorem.", "does not replace hands-on instruction.")}",
                     style = MaterialTheme.typography.labelSmall,
                     color = semantic.onWarningContainer,
                 )
@@ -1065,7 +1079,7 @@ fun SafetyGuidesSheetContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            topic.guides.forEachIndexed { idx, guide ->
+            displayTopic.guides.forEachIndexed { idx, guide ->
                 FilterChip(
                     selected = selectedGuideIndex == idx,
                     onClick = { selectedGuideIndex = idx },
@@ -1115,7 +1129,7 @@ fun SafetyGuidesSheetContent(
                         )
                         Column {
                             Text(
-                                text = "Wymagany sprzęt",
+                                text = tr("Wymagany sprzęt", "Required gear"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -1131,7 +1145,7 @@ fun SafetyGuidesSheetContent(
 
                 // Instrukcja krok po kroku
                 Text(
-                    text = "Instrukcja krok po kroku",
+                    text = tr("Instrukcja krok po kroku", "Step-by-step instructions"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1166,7 +1180,7 @@ fun SafetyGuidesSheetContent(
 
                 // Lista kontrolna po zawiązaniu / przed startem
                 Text(
-                    text = "Lista kontrolna (sprawdź zawsze!)",
+                    text = tr("Lista kontrolna (sprawdź zawsze!)", "Safety checklist (always verify!)"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1204,7 +1218,7 @@ fun SafetyGuidesSheetContent(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "Krytyczne błędy i zagrożenia",
+                            text = tr("Krytyczne błędy i zagrożenia", "Critical mistakes & hazards"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,

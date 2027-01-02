@@ -426,7 +426,7 @@ object ScaleConverter {
         GradeScale.V_SCALE -> "V4"
     }
 
-    fun convert(sourceScale: GradeScale, selectedGrade: String): ConversionResult {
+    fun convert(sourceScale: GradeScale, selectedGrade: String, isEn: Boolean = false): ConversionResult {
         val matchingBands = bands.filter { band ->
             bandValues(band, sourceScale).contains(selectedGrade)
         }
@@ -451,14 +451,15 @@ object ScaleConverter {
         }
 
         val primaryBand = effectiveBands.last()
+        val en = if (isEn) ScaleConverterEn.bandsById[primaryBand.id] else null
         return ConversionResult(
             sourceScale = sourceScale,
             selectedGrade = selectedGrade,
             rangesByScale = ranges,
-            note = primaryBand.note,
-            tierTitle = primaryBand.tierTitle,
-            typicalRoutesBenchmark = primaryBand.benchmark,
-            physiologicalProfile = primaryBand.physiology,
+            note = en?.note ?: primaryBand.note,
+            tierTitle = en?.tierTitle ?: primaryBand.tierTitle,
+            typicalRoutesBenchmark = en?.benchmark ?: primaryBand.benchmark,
+            physiologicalProfile = en?.physiology ?: primaryBand.physiology,
         )
     }
 

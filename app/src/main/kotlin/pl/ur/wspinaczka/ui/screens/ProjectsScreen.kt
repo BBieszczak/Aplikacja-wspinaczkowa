@@ -71,6 +71,7 @@ import pl.ur.wspinaczka.data.Discipline
 import pl.ur.wspinaczka.data.GradeScale
 import pl.ur.wspinaczka.data.ProjectRoute
 import pl.ur.wspinaczka.data.ProjectUpdateLog
+import pl.ur.wspinaczka.data.SampleDataEn
 import pl.ur.wspinaczka.data.ScaleConverter
 import pl.ur.wspinaczka.data.SegmentUnit
 import pl.ur.wspinaczka.data.isEnglish
@@ -91,6 +92,7 @@ fun ProjectsScreen(
     onMarkCompleted: (ProjectRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isEnList = isEnglish()
     val tabs = listOf(tr("Wszystkie", "All"), tr("Lina", "Rope"), "Bouldering")
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
@@ -189,10 +191,16 @@ fun ProjectsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(24.dp),
                     ) {
-                        Text("Wszystkie cele w tej kategorii zaliczone!", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = tr("Wszystkie cele w tej kategorii zaliczone!", "All goals in this category are done!"),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Przełącz zakładkę lub dodaj nowy cel przyciskiem „Nowy projekt”.",
+                            tr(
+                                "Przełącz zakładkę lub dodaj nowy cel przyciskiem „Nowy projekt”.",
+                                "Switch tabs or add a new goal using “New project”.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -200,33 +208,42 @@ fun ProjectsScreen(
                 }
             }
         } else {
-            items(filteredProjects, key = { it.id }) { project ->
+            items(filteredProjects, key = { it.id }) { rawProject ->
+                val project = SampleDataEn.localizeProject(rawProject, isEnList)
                 ProjectCard(
                     project = project,
                     onAdjustCompletedSegments = { newDone ->
-                        val clamped = newDone.coerceIn(0, project.totalSegments)
-                        if (clamped != project.completedSegments) {
+                        val clamped = newDone.coerceIn(0, rawProject.totalSegments)
+                        if (clamped != rawProject.completedSegments) {
                             val quickLog = ProjectUpdateLog(
                                 id = "quick_seg_${System.currentTimeMillis()}",
-                                dateLabel = "Dzisiaj",
-                                previousCompletedSegments = project.completedSegments,
+                                dateLabel = if (isEnList) "Today" else "Dzisiaj",
+                                previousCompletedSegments = rawProject.completedSegments,
                                 newCompletedSegments = clamped,
-                                totalSegments = project.totalSegments,
-                                segmentUnit = project.segmentUnit,
+                                totalSegments = rawProject.totalSegments,
+                                segmentUnit = rawProject.segmentUnit,
                                 sessionAttempts = 0,
-                                note = "Szybka zmiana postępu na karcie: $clamped / ${project.segmentUnit.formatCount(project.totalSegments)}.",
+                                note = if (isEnList) {
+                                    "Quick progress update: $clamped / ${rawProject.segmentUnit.formatCount(rawProject.totalSegments, true)}."
+                                } else {
+                                    "Szybka zmiana postępu na karcie: $clamped / ${rawProject.segmentUnit.formatCount(rawProject.totalSegments)}."
+                                },
                             )
                             onUpdateProject(
-                                project.copy(
+                                rawProject.copy(
                                     completedSegments = clamped,
-                                    highPointLabel = "$clamped z ${project.segmentUnit.formatCount(project.totalSegments)}",
-                                    history = listOf(quickLog) + project.history,
+                                    highPointLabel = if (isEnList) {
+                                        "$clamped of ${rawProject.segmentUnit.formatCount(rawProject.totalSegments, true)}"
+                                    } else {
+                                        "$clamped z ${rawProject.segmentUnit.formatCount(rawProject.totalSegments)}"
+                                    },
+                                    history = listOf(quickLog) + rawProject.history,
                                 )
                             )
                         }
                     },
-                    onOpenDetails = { selectedProjectId = project.id },
-                    onMarkCompleted = { onMarkCompleted(project) },
+                    onOpenDetails = { selectedProjectId = rawProject.id },
+                    onMarkCompleted = { onMarkCompleted(rawProject) },
                 )
             }
         }
@@ -322,7 +339,7 @@ private fun ProjectCard(
                         )
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Szczegóły projektu",
+                            contentDescription = tr("Szczegóły projektu", "Project details"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -332,9 +349,15 @@ private fun ProjectCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val isEnCard = isEnglish()
                         DisciplinePill(discipline = project.discipline)
+                        val attemptsTxt = if (isEnCard) {
+                            if (project.attempts == 1) "1 try" else "${project.attempts} tries"
+                        } else {
+                            "${project.attempts} ${projectAttemptsWord(project.attempts)}"
+                        }
                         Text(
-                            text = "${project.segmentUnit.formatCount(project.totalSegments)} · ${project.attempts} ${projectAttemptsWord(project.attempts)}",
+                            text = "${project.segmentUnit.formatCount(project.totalSegments, isEnCard)} · $attemptsTxt",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -349,6 +372,7 @@ private fun ProjectCard(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val isEnCard = isEnglish()
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -360,7 +384,7 @@ private fun ProjectCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Zrobione: ${project.segmentsProgressLabel} ($percent%)",
+                                text = "${tr("Zrobione", "Done")}: ${project.displaySegmentsProgressLabel(isEnCard)} ($percent%)",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = accentColor,
@@ -383,14 +407,14 @@ private fun ProjectCard(
                                 enabled = project.completedSegments > 0,
                                 modifier = Modifier.size(30.dp),
                             ) {
-                                Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Remove, contentDescription = tr("Mniej", "Less"), modifier = Modifier.size(16.dp))
                             }
                             FilledTonalIconButton(
                                 onClick = { onAdjustCompletedSegments(project.completedSegments + 1) },
                                 enabled = project.completedSegments < project.totalSegments,
                                 modifier = Modifier.size(30.dp),
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Add, contentDescription = tr("Więcej", "More"), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -416,7 +440,11 @@ private fun ProjectCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Historia zmian: ${project.history.size} ${historyEntriesWord(project.history.size)} · dotknij po edycję wpinek/ruchów i bety",
+                    text = if (isEnglish()) {
+                        "History: ${project.history.size} ${if (project.history.size == 1) "entry" else "entries"} · tap to edit bolts/moves & beta"
+                    } else {
+                        "Historia zmian: ${project.history.size} ${historyEntriesWord(project.history.size)} · dotknij po edycję wpinek/ruchów i bety"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -520,20 +548,26 @@ fun ProjectDetailSheetContent(
                 containerColor = badgeBg,
                 contentColor = badgeFg,
             )
+            val isEnSheet = isEnglish()
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = project.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
+                val attemptsTxt = if (isEnSheet) {
+                    if (project.attempts == 1) "1 try" else "${project.attempts} tries"
+                } else {
+                    "${project.attempts} ${projectAttemptsWord(project.attempts)}"
+                }
                 Text(
-                    text = "${project.segmentsProgressLabel} (${project.routeCompletionPercent}%) · ${project.attempts} ${projectAttemptsWord(project.attempts)}",
+                    text = "${project.displaySegmentsProgressLabel(isEnSheet)} (${project.routeCompletionPercent}%) · $attemptsTxt",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = onDismiss) {
-                Text("Zamknij")
+                Text(tr("Zamknij", "Close"))
             }
         }
 
@@ -568,7 +602,7 @@ fun ProjectDetailSheetContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Jednostka podziału drogi",
+                                text = tr("Jednostka podziału drogi", "Progress unit"),
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Surface(
@@ -593,7 +627,8 @@ fun ProjectDetailSheetContent(
                                     shape = SegmentedButtonDefaults.itemShape(idx, SegmentUnit.entries.size),
                                     label = {
                                         Text(
-                                            if (unit == SegmentUnit.BOLTS) "Wpinki / przeloty" else "Ruchy / przechwyty"
+                                            if (unit == SegmentUnit.BOLTS) tr("Wpinki / przeloty", "Bolts / draws")
+                                            else tr("Ruchy / przechwyty", "Moves / holds"),
                                         )
                                     },
                                 )
@@ -608,12 +643,12 @@ fun ProjectDetailSheetContent(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Łącznie ${editedUnit.genitiveLabel} na drodze",
+                                    text = if (isEnglish()) "Total ${editedUnit.displayGenitive(true)} on route" else "Łącznie ${editedUnit.genitiveLabel} na drodze",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = "Ustaw całkowitą liczbę dla tego projektu",
+                                    text = tr("Ustaw całkowitą liczbę dla tego projektu", "Set the total count for this project"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -633,7 +668,7 @@ fun ProjectDetailSheetContent(
                                     },
                                     modifier = Modifier.size(34.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = tr("Mniej", "Less"), modifier = Modifier.size(18.dp))
                                 }
                                 Text(
                                     text = editedTotalSegments.toString(),
@@ -644,7 +679,7 @@ fun ProjectDetailSheetContent(
                                     onClick = { editedTotalSegments += 1 },
                                     modifier = Modifier.size(34.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = tr("Więcej", "More"), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -659,12 +694,12 @@ fun ProjectDetailSheetContent(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Zrobione ${editedUnit.plural2to4}",
+                                    text = if (isEnglish()) "Completed ${editedUnit.displayGenitive(true)}" else "Zrobione ${editedUnit.plural2to4}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = "Automatycznie wylicza $calculatedPercent% postępu",
+                                    text = tr("Automatycznie wylicza $calculatedPercent% postępu", "Automatically calculates $calculatedPercent% progress"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                     fontWeight = FontWeight.Medium,
@@ -680,7 +715,7 @@ fun ProjectDetailSheetContent(
                                     },
                                     modifier = Modifier.size(34.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = tr("Mniej", "Less"), modifier = Modifier.size(18.dp))
                                 }
                                 Text(
                                     text = editedCompletedSegments.toString(),
@@ -693,7 +728,7 @@ fun ProjectDetailSheetContent(
                                     },
                                     modifier = Modifier.size(34.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = tr("Więcej", "More"), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -714,8 +749,8 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = newHighPoint,
                             onValueChange = { newHighPoint = it },
-                            label = { Text("Opis najwyższego punktu (opcjonalnie)") },
-                            placeholder = { Text("np. Połączony dół do 8. wpinki przed strzałem") },
+                            label = { Text(tr("Opis najwyższego punktu (opcjonalnie)", "High-point description (optional)")) },
+                            placeholder = { Text(tr("np. Połączony dół do 8. wpinki przed strzałem", "e.g. Linked to bolt 8 before top throw")) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -728,9 +763,9 @@ fun ProjectDetailSheetContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column {
-                                Text("Wstawki na tej sesji", style = MaterialTheme.typography.labelLarge)
+                                Text(tr("Wstawki na tej sesji", "Tries this session"), style = MaterialTheme.typography.labelLarge)
                                 Text(
-                                    text = "Tylko statystyka prób (nie wpływa na %)",
+                                    text = tr("Tylko statystyka prób (nie wpływa na %)", "Stats only (does not affect %)"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -743,7 +778,7 @@ fun ProjectDetailSheetContent(
                                     onClick = { if (sessionAttempts > 0) sessionAttempts -= 1 },
                                     modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Mniej", modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = tr("Mniej", "Less"), modifier = Modifier.size(16.dp))
                                 }
                                 Text(
                                     text = sessionAttempts.toString(),
@@ -754,7 +789,7 @@ fun ProjectDetailSheetContent(
                                     onClick = { sessionAttempts += 1 },
                                     modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Więcej", modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = tr("Więcej", "More"), modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -762,13 +797,14 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = sessionNote,
                             onValueChange = { sessionNote = it },
-                            label = { Text("Notatka z sesji") },
-                            placeholder = { Text("np. Zrobione 8/10 wpinek po zmianie ustawienia stóp") },
+                            label = { Text(tr("Notatka z sesji", "Session note")) },
+                            placeholder = { Text(tr("np. Zrobione 8/10 wpinek po zmianie ustawienia stóp", "e.g. Linked 8/10 bolts after new foot beta")) },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
 
+                        val isEnSave = isEnglish()
                         Button(
                             onClick = {
                                 if (editedCompletedSegments >= editedTotalSegments) {
@@ -776,14 +812,15 @@ fun ProjectDetailSheetContent(
                                 } else {
                                     val logEntry = ProjectUpdateLog(
                                         id = "log_${System.currentTimeMillis()}",
-                                        dateLabel = "Dzisiaj",
+                                        dateLabel = if (isEnSave) "Today" else "Dzisiaj",
                                         previousCompletedSegments = project.completedSegments.coerceAtMost(editedTotalSegments),
                                         newCompletedSegments = editedCompletedSegments,
                                         totalSegments = editedTotalSegments,
                                         segmentUnit = editedUnit,
                                         sessionAttempts = sessionAttempts,
                                         note = sessionNote.trim().ifEmpty {
-                                            "Postęp: $editedCompletedSegments / ${editedUnit.formatCount(editedTotalSegments)} ($calculatedPercent%)."
+                                            if (isEnSave) "Progress: $editedCompletedSegments / ${editedUnit.formatCount(editedTotalSegments, true)} ($calculatedPercent%)."
+                                            else "Postęp: $editedCompletedSegments / ${editedUnit.formatCount(editedTotalSegments)} ($calculatedPercent%)."
                                         },
                                     )
                                     val updated = project.copy(
@@ -791,7 +828,8 @@ fun ProjectDetailSheetContent(
                                         totalSegments = editedTotalSegments,
                                         completedSegments = editedCompletedSegments,
                                         highPointLabel = newHighPoint.trim().ifEmpty {
-                                            "$editedCompletedSegments z ${editedUnit.formatCount(editedTotalSegments)}"
+                                            if (isEnSave) "$editedCompletedSegments of ${editedUnit.formatCount(editedTotalSegments, true)}"
+                                            else "$editedCompletedSegments z ${editedUnit.formatCount(editedTotalSegments)}"
                                         },
                                         attempts = project.attempts + sessionAttempts,
                                         history = listOf(logEntry) + project.history,
@@ -808,10 +846,12 @@ fun ProjectDetailSheetContent(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 if (editedCompletedSegments >= editedTotalSegments) {
-                                    "$editedTotalSegments/$editedTotalSegments (100%) — Oznacz jako zaliczone!"
+                                    if (isEnSave) "$editedTotalSegments/$editedTotalSegments (100%) — Mark as sent!"
+                                    else "$editedTotalSegments/$editedTotalSegments (100%) — Oznacz jako zaliczone!"
                                 } else {
-                                    "Zapisz postęp ($editedCompletedSegments/$editedTotalSegments · $calculatedPercent%)"
-                                }
+                                    if (isEnSave) "Save progress ($editedCompletedSegments/$editedTotalSegments · $calculatedPercent%)"
+                                    else "Zapisz postęp ($editedCompletedSegments/$editedTotalSegments · $calculatedPercent%)"
+                                },
                             )
                         }
                     }
@@ -839,7 +879,7 @@ fun ProjectDetailSheetContent(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "Szczegółowe informacje i patenty",
+                                text = tr("Szczegółowe informacje i patenty", "Details & beta notes"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -848,7 +888,7 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = editedCrux,
                             onValueChange = { editedCrux = it },
-                            label = { Text("Kluczowa trudność (Crux)") },
+                            label = { Text(tr("Kluczowa trudność (Crux)", "Key difficulty (Crux)")) },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -857,7 +897,7 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = editedBeta,
                             onValueChange = { editedBeta = it },
-                            label = { Text("Rozpisana beta (odcinki, resty, sekwencje)") },
+                            label = { Text(tr("Rozpisana beta (odcinki, resty, sekwencje)", "Detailed beta (links, rests, sequences)")) },
                             minLines = 3,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -866,23 +906,25 @@ fun ProjectDetailSheetContent(
                         OutlinedTextField(
                             value = editedGear,
                             onValueChange = { editedGear = it },
-                            label = { Text("Sprzęt, ekspresy, pora dnia i warunki") },
+                            label = { Text(tr("Sprzęt, ekspresy, pora dnia i warunki", "Gear, quickdraws, time of day & conditions")) },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
 
+                        val isEnInfo = isEnglish()
                         Button(
                             onClick = {
                                 val infoLog = ProjectUpdateLog(
                                     id = "info_${System.currentTimeMillis()}",
-                                    dateLabel = "Dzisiaj",
+                                    dateLabel = if (isEnInfo) "Today" else "Dzisiaj",
                                     previousCompletedSegments = project.completedSegments,
                                     newCompletedSegments = project.completedSegments,
                                     totalSegments = project.totalSegments,
                                     segmentUnit = project.segmentUnit,
                                     sessionAttempts = 0,
-                                    note = "Zaktualizowano dodatkowe informacje (betę, crux lub sprzęt).",
+                                    note = if (isEnInfo) "Updated project details (beta, crux or gear)."
+                                    else "Zaktualizowano dodatkowe informacje (betę, crux lub sprzęt).",
                                 )
                                 onSaveProject(
                                     project.copy(
@@ -899,7 +941,7 @@ fun ProjectDetailSheetContent(
                         ) {
                             Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Zapisz dodatkowe informacje")
+                            Text(tr("Zapisz dodatkowe informacje", "Save details"))
                         }
                     }
                 }
@@ -926,7 +968,7 @@ fun ProjectDetailSheetContent(
                                 tint = MaterialTheme.colorScheme.secondary,
                             )
                             Text(
-                                text = "Historia zmian wpinek / ruchów",
+                                text = tr("Historia zmian wpinek / ruchów", "Progress history"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -1198,7 +1240,7 @@ fun AddProjectBottomSheet(
                                 selected = segmentUnit == unit,
                                 onClick = { segmentUnit = unit },
                                 shape = SegmentedButtonDefaults.itemShape(idx, SegmentUnit.entries.size),
-                                label = { Text(if (unit == SegmentUnit.BOLTS) "Wpinki" else "Ruchy") },
+                                label = { Text(if (unit == SegmentUnit.BOLTS) tr("Wpinki", "Bolts") else tr("Ruchy", "Moves")) },
                             )
                         }
                     }
@@ -1208,7 +1250,10 @@ fun AddProjectBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Łącznie ${segmentUnit.genitiveLabel}:", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (isEnglish()) "Total ${segmentUnit.displayGenitive(true)}:" else "Łącznie ${segmentUnit.genitiveLabel}:",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1240,7 +1285,7 @@ fun AddProjectBottomSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Zrobione dotychczas:", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Zrobione dotychczas:", "Done so far:"), style = MaterialTheme.typography.labelLarge)
                         Text(
                             text = "$completedSegments / $totalSegments ($initialPercent%)",
                             style = MaterialTheme.typography.titleSmall,
@@ -1259,8 +1304,8 @@ fun AddProjectBottomSheet(
             OutlinedTextField(
                 value = highPoint,
                 onValueChange = { highPoint = it },
-                label = { Text("Opis high-pointu (opcjonalnie)") },
-                placeholder = { Text("np. Czysto do półki przed cruksem") },
+                label = { Text(tr("Opis high-pointu (opcjonalnie)", "High-point note (optional)")) },
+                placeholder = { Text(tr("np. Czysto do półki przed cruksem", "e.g. Clean to ledge below crux")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -1269,7 +1314,7 @@ fun AddProjectBottomSheet(
             OutlinedTextField(
                 value = crux,
                 onValueChange = { crux = it },
-                label = { Text("Crux (kluczowe miejsce)") },
+                label = { Text(tr("Crux (kluczowe miejsce)", "Crux (key move)")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -1285,11 +1330,16 @@ fun AddProjectBottomSheet(
             )
             }
 
+            val isEnAdd = isEnglish()
             Button(
                 onClick = {
-                    val cleanName = name.trim().ifEmpty { "Nowy projekt (${selectedCrag.sector.substringBefore(" ·")})" }
+                    val cleanName = name.trim().ifEmpty {
+                        val sec = selectedCrag.sector.substringBefore(" ·")
+                        if (isEnAdd) "New project ($sec)" else "Nowy projekt ($sec)"
+                    }
                     val cleanHighPoint = highPoint.trim().ifEmpty {
-                        "$completedSegments z ${segmentUnit.formatCount(totalSegments)}"
+                        if (isEnAdd) "$completedSegments of ${segmentUnit.formatCount(totalSegments, true)}"
+                        else "$completedSegments z ${segmentUnit.formatCount(totalSegments)}"
                     }
                     val newProj = ProjectRoute(
                         id = "proj_${System.currentTimeMillis()}",
@@ -1306,19 +1356,25 @@ fun AddProjectBottomSheet(
                         totalSegments = totalSegments,
                         completedSegments = completedSegments,
                         highPointLabel = cleanHighPoint,
-                        cruxNote = crux.trim().ifEmpty { "Do dokładnego rozczytania na kolejnej sesji" },
-                        betaNotes = betaAndGear.trim().ifEmpty { "Brak spisanej bety — uzupełnij w szczegółach projektu." },
-                        gearAndConditionsNote = "Rejon: ${selectedCrag.sector} (${selectedCrag.rockType})",
+                        cruxNote = crux.trim().ifEmpty {
+                            if (isEnAdd) "To be dialed on the next session" else "Do dokładnego rozczytania na kolejnej sesji"
+                        },
+                        betaNotes = betaAndGear.trim().ifEmpty {
+                            if (isEnAdd) "No beta notes yet — add them inside project details."
+                            else "Brak spisanej bety — uzupełnij w szczegółach projektu."
+                        },
+                        gearAndConditionsNote = "${if (isEnAdd) "Area" else "Rejon"}: ${selectedCrag.sector} (${selectedCrag.rockType})",
                         history = listOf(
                             ProjectUpdateLog(
                                 id = "init_${System.currentTimeMillis()}",
-                                dateLabel = "Dzisiaj",
+                                dateLabel = if (isEnAdd) "Today" else "Dzisiaj",
                                 previousCompletedSegments = 0,
                                 newCompletedSegments = completedSegments,
                                 totalSegments = totalSegments,
                                 segmentUnit = segmentUnit,
                                 sessionAttempts = if (completedSegments > 0) 1 else 0,
-                                note = "Utworzono projekt · stan początkowy: $completedSegments / ${segmentUnit.formatCount(totalSegments)} ($initialPercent%).",
+                                note = if (isEnAdd) "Project created · start: $completedSegments / ${segmentUnit.formatCount(totalSegments, true)} ($initialPercent%)."
+                                else "Utworzono projekt · stan początkowy: $completedSegments / ${segmentUnit.formatCount(totalSegments)} ($initialPercent%).",
                             )
                         ),
                     )

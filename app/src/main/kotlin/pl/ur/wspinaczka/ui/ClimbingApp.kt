@@ -694,7 +694,12 @@ fun ClimbingApp(
     val addCustomCrag: (CragRegion) -> Unit = { newCrag ->
         crags = listOf(newCrag) + crags
         scope.launch {
-            snackbarHostState.showSnackbar("Dodano lokalizację: ${newCrag.sector}")
+            val msg = if (localPrefs.language == AppLanguage.EN) {
+                "Added location: ${newCrag.sector}"
+            } else {
+                "Dodano lokalizację: ${newCrag.sector}"
+            }
+            snackbarHostState.showSnackbar(msg)
         }
     }
 
@@ -1036,7 +1041,12 @@ fun ClimbingApp(
                         onUpdateEntry = { updated ->
                             entries = entries.map { if (it.id == updated.id) updated else it }
                             scope.launch {
-                                snackbarHostState.showSnackbar("Zaktualizowano szczegóły przejścia „${updated.name}”")
+                                val msg = if (localPrefs.language == AppLanguage.EN) {
+                                    "Updated details for “${updated.name}”"
+                                } else {
+                                    "Zaktualizowano szczegóły przejścia „${updated.name}”"
+                                }
+                                snackbarHostState.showSnackbar(msg)
                             }
                         },
                         onDeleteEntry = { id ->
@@ -1069,10 +1079,17 @@ fun ClimbingApp(
                         onUpdateProject = { updated ->
                             projects = projects.map { if (it.id == updated.id) updated else it }
                             scope.launch {
-                                snackbarHostState.showSnackbar("Zapisano: ${updated.name} (${updated.segmentsProgressLabel} · ${updated.routeCompletionPercent}%)")
+                                val isEn = localPrefs.language == AppLanguage.EN
+                                val msg = if (isEn) {
+                                    "Saved: ${updated.name} (${updated.displaySegmentsProgressLabel(true)} · ${updated.routeCompletionPercent}%)"
+                                } else {
+                                    "Zapisano: ${updated.name} (${updated.segmentsProgressLabel} · ${updated.routeCompletionPercent}%)"
+                                }
+                                snackbarHostState.showSnackbar(msg)
                             }
                         },
                         onMarkCompleted = { completedProject ->
+                            val isEn = localPrefs.language == AppLanguage.EN
                             val projectIndex = projects.indexOfFirst { it.id == completedProject.id }
                             projects = projects.filterNot { it.id == completedProject.id }
                             val newEntry = ClimbEntry(
@@ -1087,13 +1104,13 @@ fun ClimbingApp(
                                 region = completedProject.region,
                                 sector = completedProject.sector,
                                 attempts = completedProject.attempts.coerceAtLeast(1),
-                                dateLabel = "Dzisiaj",
+                                dateLabel = if (isEn) "Today" else "Dzisiaj",
                                 recordedAtMillis = System.currentTimeMillis(),
                                 gpsTagged = completedProject.discipline != Discipline.INDOOR,
-                                formation = completedProject.discipline.label,
-                                lengthOrMoves = completedProject.segmentUnit.formatCount(completedProject.totalSegments),
+                                formation = completedProject.discipline.displayLabel(isEn),
+                                lengthOrMoves = completedProject.segmentUnit.formatCount(completedProject.totalSegments, isEn),
                                 conditions = completedProject.gearAndConditionsNote,
-                                perceivedFeel = "Zrealizowany projekt (100%)",
+                                perceivedFeel = if (isEn) "Completed project (100%)" else "Zrealizowany projekt (100%)",
                                 betaNotes = "Crux: ${completedProject.cruxNote}\n${completedProject.betaNotes}",
                             )
                             entries = listOf(newEntry) + entries
@@ -1179,7 +1196,12 @@ fun ClimbingApp(
                 showQuickLogSheet = false
                 currentTab = AppTab.ROUTES
                 scope.launch {
-                    snackbarHostState.showSnackbar("Zapisano: ${newEntry.name} (${newEntry.gradeDisplay} ${newEntry.style.label})")
+                    val msg = if (localPrefs.language == AppLanguage.EN) {
+                        "Saved: ${newEntry.name} (${newEntry.gradeDisplay} ${newEntry.style.label})"
+                    } else {
+                        "Zapisano: ${newEntry.name} (${newEntry.gradeDisplay} ${newEntry.style.label})"
+                    }
+                    snackbarHostState.showSnackbar(msg)
                 }
             },
             onSaveMultiple = { newEntries ->
@@ -1197,10 +1219,13 @@ fun ClimbingApp(
                 val sample = newEntries.firstOrNull()
                 if (sample != null) {
                     scope.launch {
+                        val isEn = localPrefs.language == AppLanguage.EN
                         val msg = if (newEntries.size == 1) {
-                            "Dodano: ${sample.name} (${sample.style.label})"
+                            if (isEn) "Added: ${sample.name} (${sample.style.label})"
+                            else "Dodano: ${sample.name} (${sample.style.label})"
                         } else {
-                            "Dodano ×${newEntries.size}: ${sample.name} (${sample.style.label})"
+                            if (isEn) "Added ×${newEntries.size}: ${sample.name} (${sample.style.label})"
+                            else "Dodano ×${newEntries.size}: ${sample.name} (${sample.style.label})"
                         }
                         snackbarHostState.showSnackbar(msg)
                     }
@@ -1220,7 +1245,12 @@ fun ClimbingApp(
                 projects = listOf(newProject) + projects
                 showAddProjectSheet = false
                 scope.launch {
-                    snackbarHostState.showSnackbar("Dodano projekt: ${newProject.name}")
+                    val msg = if (localPrefs.language == AppLanguage.EN) {
+                        "Added project: ${newProject.name}"
+                    } else {
+                        "Dodano projekt: ${newProject.name}"
+                    }
+                    snackbarHostState.showSnackbar(msg)
                 }
             },
         )
